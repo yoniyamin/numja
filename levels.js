@@ -51,11 +51,14 @@ const FOE = {
   ember: { w: 12, h: 14, vx: 0.5 }, slime: { w: 13, h: 12, vx: 0.4 }, skull: { w: 14, h: 12, vx: 0.65 }, podo: { w: 11, h: 13, vx: 0 },
 };
 
-// The boss arena: one screen wide, flat ground, two small platforms to hop on
-export function buildBossArena() {
-  const cols = 20, grid = Array.from({ length: ROWS }, () => new Uint8Array(cols));
+// The boss arena: one screen wide (20 tiles; wider on wide screens so it still fills the whole display),
+// flat ground, two small platforms to hop on. Extra width is shared evenly by both sides of the platforms.
+export const ARENA_COLS = 20;
+export function buildBossArena(cols = ARENA_COLS) {
+  cols = Math.max(ARENA_COLS, cols);
+  const grid = Array.from({ length: ROWS }, () => new Uint8Array(cols)), off = (cols - ARENA_COLS) >> 1;
   for (let x = 0; x < cols; x++) { grid[GROUND][x] = T.GRASS; for (let y = GROUND + 1; y < ROWS; y++) grid[y][x] = T.DIRT; }
-  for (const x of [5, 6, 7, 12, 13, 14]) grid[11][x] = T.PLAT;
+  for (const x of [5, 6, 7, 12, 13, 14]) grid[11][x + off] = T.PLAT;
   return { cols, grid, bubbles: [], qblocks: [], enemies: [], coins: [], checkpoints: [], flagX: cols * TILE + 400, castleX: cols * TILE + 400 };
 }
 

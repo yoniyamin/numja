@@ -264,6 +264,9 @@ function buildTheme(name) {
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const sky = mk(LW, LH), sg = sky.getContext('2d');
   for (let y = 0; y < LH; y += 3) px(sg, mix(p.skyTop, p.skyBot, y / LH), 0, y, LW, 3);
+  // a 1px-wide copy of the plain gradient: fills the extra sky above / below on tall screens (iPad) without any stars
+  const skyCol = mk(1, LH), scg = skyCol.getContext('2d');
+  for (let y = 0; y < LH; y += 3) px(scg, mix(p.skyTop, p.skyBot, y / LH), 0, y, 1, 3);
   if (p.stars) for (let i = 0; i < 60; i++) px(sg, rnd() < 0.3 ? '#fff6b0' : '#ffffff', Math.floor(rnd() * LW), Math.floor(rnd() * 90), 1, 1);
   if (p.moon) moon(sg, 236, 40, 15);
   if (p.sun) {
@@ -345,7 +348,7 @@ function buildTheme(name) {
     else if (type === T.PIPE) paintPipe(c, p, variant); else if (type === T.HARD) paintHard(c, p); else if (type === T.PLAT) paintPlat(c, p);
     cache.set(key, cv); return cv;
   };
-  return { name, pal: p, sky, far, mid, near, clouds, tile };
+  return { name, pal: p, sky, skyCol, far, mid, near, clouds, tile };
 }
 
 const themes = {};

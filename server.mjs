@@ -12,11 +12,11 @@ const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const PORT = Number(process.env.PORT) || 3000;
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
 };
 // only the game itself is served (not server.mjs, package.json, README, ...)
-const PUBLIC = /^\/(index\.html|client\.js|art\.js|i18n\.js|levels\.js|quiz\.js|parent\.js|style\.css|kits\/.+|assets\/.+)?$/;
+const PUBLIC = /^\/(index\.html|client\.js|art\.js|i18n\.js|levels\.js|quiz\.js|parent\.js|style\.css|sw\.js|manifest\.webmanifest|kits\/.+|assets\/.+)?$/;
 
 createServer(async (req, res) => {
   try {

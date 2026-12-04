@@ -87,7 +87,9 @@ PORT=8080 npm start              # macOS / Linux
 
 > **Why not just double-click `index.html`?** The game uses ES modules, and browsers block those on `file://` pages. It has to be served over `http://`.
 
-**Putting it online:** the game is plain static files (`index.html`, `*.js`, `style.css`, `assets/`, `kits/`). Upload the folder to Netlify, GitHub Pages, Vercel or any web host. No build step is needed. You don't need to upload `server.mjs`, `package.json` or `docs/`.
+**Putting it online:** the game is plain static files (`index.html`, `*.js`, `style.css`, `assets/`, `kits/`). Upload the folder to Netlify, GitHub Pages, Vercel or any web host. No build step is needed. You don't need to upload `server.mjs`, `package.json` or `docs/`. (Do upload `sw.js` and `manifest.webmanifest`: they make the game installable.)
+
+**Install it as an app (PWA):** open the *https* address of the game, then on iPhone / iPad use Safari's Share button → **Add to Home Screen**; on Android use Chrome's **Install app**. It then opens full screen, works offline, and is played in landscape. Android locks landscape by itself; iPhone and iPad can't be locked by a web page, so the game shows a "turn your device sideways" screen (and pauses) while the device is upright. Installing needs https (or `localhost`), so it won't install from the plain `http://<ip>:3000` Wi-Fi address.
 
 ## How to play
 

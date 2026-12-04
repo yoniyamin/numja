@@ -1,12 +1,13 @@
 // Numja — a ninja-themed, Mario-style number-practice platformer for ages 6-7 (EN/ES).
 import { SafeAudioKit } from './kits/SafeAudioKit.js';
 import { STR, numWord, GAME_NAME } from './i18n.js';
-import { LEVELS, LEVELS_PER_WORLD, worldLevels, FLY, NOSTOMP, buildLevel, buildBossArena, TILE as TS, ROWS, GROUND, T } from './levels.js';
+import { LEVELS, LEVELS_PER_WORLD, worldLevels, FLY, NOSTOMP, buildLevel, buildBossArena, ARENA_COLS, TILE as TS, ROWS, GROUND, T } from './levels.js';
 import { makeArt, getTheme, PAL, drawDecor, drawGoal, drawCastle, drawCheckpoint, drawCoin, drawLava } from './art.js';
 import { mulberry32, shuffle, genQuestion, BLOCK_KINDS, BLOCK_KINDS_W2 } from './quiz.js';
 import { openParent } from './parent.js';
 
 const UW = 960, UH = 544, LW = 320, LH = 181, SC = 3, CAMY = 91;
+const MAXEXW = 80, MAXEYW = 60; // most extra world pixels shown on each side (wide phones) / above+below (tall tablets)
 const FONT = '"Trebuchet MS","Arial Rounded MT Bold",Verdana,sans-serif';
 const INK = '#1b1b2f';
 const params = new URLSearchParams(location.search);
@@ -41,6 +42,7 @@ function setLang(l) {
   setCardTitle(tr('title')); $('card-sub').textContent = tr('sub'); startBtn.textContent = tr('start'); $('card-keys').textContent = tr('keys');
   $('parent-btn').textContent = '\ud83d\udc6a ' + tr('grownups');
   document.title = GAME_NAME;
+  $('rotate-text').textContent = tr('rotate_play');
 }
 
 // ---------------- audio ----------------
@@ -136,17 +138,37 @@ const readQuestion = z => { if (z) say(questionText(z)); };
 const readSoon = z => later(450, () => { if (QZ === z && z.state === 'ask') readQuestion(z); });
 
 // ---------------- layout ----------------
-let S = 1, ox = 0, oy = 0, dpr = 1;
+// The playfield is designed at UW x UH (960x544). Screens with another shape (iPhone: wider, iPad: taller) are filled
+// completely instead of showing blank bars: EX / EY = the extra playfield (UI units) visible left+right / above+below
+// the design area, EXW / EYW = the same in world pixels (the world canvas `wc` is that much bigger than LW x LH).
+// HL / HR / HT = how far the HUD is moved to reach the real screen edges (kept clear of the iPhone notch / home bar).
+let S = 1, ox = 0, oy = 0, dpr = 1, EX = 0, EY = 0, EXW = 0, EYW = 0, HL = 0, HR = 0, HT = 0, safe = { t: 0, r: 0, b: 0, l: 0 };
+const insetProbe = document.createElement('div'); // reads the safe-area insets (notch, rounded corners, home bar) in CSS px
+insetProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+document.body.appendChild(insetProbe);
+function readSafe() {
+  const cs = getComputedStyle(insetProbe), n = v => parseFloat(v) || 0;
+  safe = { t: n(cs.paddingTop), r: n(cs.paddingRight), b: n(cs.paddingBottom), l: n(cs.paddingLeft) };
+}
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1);
   canvas.width = Math.floor(innerWidth * dpr); canvas.height = Math.floor(innerHeight * dpr);
   S = Math.min(canvas.width / UW, canvas.height / UH); ox = (canvas.width - UW * S) / 2; oy = (canvas.height - UH * S) / 2;
+  EX = ox / S; EY = oy / S;
+  EXW = Math.max(0, Math.min(MAXEXW, Math.ceil(EX / SC - 0.01))); EYW = Math.max(0, Math.min(MAXEYW, Math.ceil(EY / SC - 0.01)));
+  const ww = LW + 2 * EXW, wh = LH + 2 * EYW;
+  if (wc.width !== ww || wc.height !== wh) { wc.width = ww; wc.height = wh; }
+  readSafe();
+  const k = S / dpr, sz = Math.round(40 * k); // k = CSS pixels per playfield unit
+  HL = Math.min(0, safe.l / k - EX); HR = Math.max(0, EX - safe.r / k); HT = Math.min(0, safe.t / k - EY);
   // keep the sound button just left of the timer, in playfield space
-  const k = S / dpr, sz = Math.round(40 * k);
   muteBtn.style.width = muteBtn.style.height = sz + 'px'; muteBtn.style.fontSize = Math.round(18 * k) + 'px';
-  muteBtn.style.left = Math.round(ox / dpr + (UW - 376) * k) + 'px'; muteBtn.style.top = Math.round(oy / dpr + 12 * k) + 'px'; muteBtn.style.right = 'auto';
+  muteBtn.style.left = Math.round(ox / dpr + (UW - 376 + HR) * k) + 'px'; muteBtn.style.top = Math.round(oy / dpr + (12 + HT) * k) + 'px'; muteBtn.style.right = 'auto';
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => { setTimeout(resize, 120); setTimeout(resize, 450); }); // iOS reports the new size late
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+resize();
 const toUI = e => ({ x: (e.clientX * dpr - ox) / S, y: (e.clientY * dpr - oy) / S });
 
 // ---------------- art ----------------
@@ -162,14 +184,15 @@ let amb = [], ambDef = PAL.map.amb;
 function setAmb(def) {
   ambDef = def; amb = [];
   if (!def || def.kind === 'none') return;
-  for (let i = 0; i < 26; i++) amb.push({ x: Math.random() * UW, y: Math.random() * UH, ph: Math.random() * 6.28, s: 0.7 + Math.random() * 0.8 });
+  const n = clamp(Math.round(26 * (1 + 2 * EX / UW) * (1 + 2 * EY / UH)), 26, 70); // more particles on a bigger view
+  for (let i = 0; i < n; i++) amb.push({ x: -EX + Math.random() * (UW + 2 * EX), y: -EY + Math.random() * (UH + 2 * EY), ph: Math.random() * 6.28, s: 0.7 + Math.random() * 0.8 });
 }
 function tickAmb() {
-  const k = ambDef && ambDef.kind;
+  const k = ambDef && ambDef.kind, rx = () => -EX + Math.random() * (UW + 2 * EX);
   for (const a of amb) {
     a.ph += 0.03;
-    if (k === 'ember') { a.y -= 0.5 * a.s; a.x += Math.sin(a.ph) * 0.5; if (a.y < -10) { a.y = UH + 10; a.x = Math.random() * UW; } }
-    else { a.y += 0.7 * a.s; a.x += 0.9 * a.s + Math.sin(a.ph) * 0.6; if (a.y > UH + 10) { a.y = -10; a.x = Math.random() * UW; } if (a.x > UW + 10) a.x = -10; }
+    if (k === 'ember') { a.y -= 0.5 * a.s; a.x += Math.sin(a.ph) * 0.5; if (a.y < -EY - 10) { a.y = UH + EY + 10; a.x = rx(); } }
+    else { a.y += 0.7 * a.s; a.x += 0.9 * a.s + Math.sin(a.ph) * 0.6; if (a.y > UH + EY + 10) { a.y = -EY - 10; a.x = rx(); } if (a.x > UW + EX + 10) a.x = -EX - 10; }
   }
 }
 function drawAmb() {
@@ -258,12 +281,14 @@ function onKey(code) {
 }
 
 function touchRects() {
-  const sz = clamp(Math.min(innerWidth, innerHeight) * 0.2, 64, 110), m = 14, y = innerHeight - sz - m;
+  // the buttons sit at the real screen corners, but stay clear of the iPhone notch / rounded corners / home bar
+  const sz = clamp(Math.min(innerWidth, innerHeight) * 0.2, 64, 110), m = 14;
+  const ml = Math.max(m, safe.l + 6), mr = Math.max(m, safe.r + 6), mb = Math.max(m, safe.b), y = innerHeight - sz - mb;
   return {
-    left: { x: m, y, w: sz, h: sz, label: '\u25c0' },
-    right: { x: m + sz + 12, y, w: sz, h: sz, label: '\u25b6' },
-    jump: { x: innerWidth - m - sz * 1.35, y: innerHeight - sz * 1.35 - m, w: sz * 1.35, h: sz * 1.35, label: '\u25b2' },
-    throw: { x: innerWidth - m - sz * 1.35 - sz * 0.95 - 14, y: innerHeight - sz * 0.95 - m, w: sz * 0.95, h: sz * 0.95, label: '\u2726' },
+    left: { x: ml, y, w: sz, h: sz, label: '\u25c0' },
+    right: { x: ml + sz + 12, y, w: sz, h: sz, label: '\u25b6' },
+    jump: { x: innerWidth - mr - sz * 1.35, y: innerHeight - sz * 1.35 - mb, w: sz * 1.35, h: sz * 1.35, label: '\u25b2' },
+    throw: { x: innerWidth - mr - sz * 1.35 - sz * 0.95 - 14, y: innerHeight - sz * 0.95 - mb, w: sz * 0.95, h: sz * 0.95, label: '\u2726' },
   };
 }
 function touchHit(e) {
@@ -294,7 +319,26 @@ const release = e => {
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
 
-startBtn.addEventListener('click', () => { audio.unlock(); SFX.click(); enterMap(); });
+// ---------------- landscape ----------------
+// The game is played sideways. Installed Android app: the manifest locks landscape. Android browser: go fullscreen and lock it on the
+// first tap. iPhone / iPad can't be locked by a web page, so the "turn your device sideways" overlay (CSS) covers the screen in portrait
+// and the running level is paused until the device is turned.
+const IS_APPLE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function tryLandscape() {
+  try {
+    if (IS_APPLE || !matchMedia('(pointer: coarse)').matches) return;
+    const el = document.documentElement, installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+    const fs = !installed && !document.fullscreenElement && el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : null;
+    Promise.resolve(fs).catch(() => {}).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+  } catch {}
+}
+try {
+  const portraitTouch = matchMedia('(orientation: portrait) and (pointer: coarse)');
+  const onTurn = () => { if (portraitTouch.matches && scene === 'level') { prevScene = 'level'; setScene('pause'); } };
+  portraitTouch.addEventListener ? portraitTouch.addEventListener('change', onTurn) : portraitTouch.addListener(onTurn);
+} catch {}
+
+startBtn.addEventListener('click', () => { audio.unlock(); tryLandscape(); SFX.click(); enterMap(); });
 $('parent-btn').addEventListener('click', () => { audio.unlock(); SFX.click(); showParent(); });
 $('lang-en').addEventListener('click', () => { audio.unlock(); setLang('en'); });
 $('lang-es').addEventListener('click', () => { audio.unlock(); setLang('es'); });
@@ -352,7 +396,7 @@ function startLevel(idx) {
     coinsList: d.coins.map(c => ({ ...c })), enemies: d.enemies.map(e => ({ ...e })),
     bumps: new Map(), parts: [], pops: [], checkX: 2 * TS, checkOn: new Set(), finish: null,
   };
-  R.cam = 0; QZ = null; C = null; jumpBuf = 0;
+  R.cam = EXW; QZ = null; C = null; jumpBuf = 0;
   setAmb(R.th.pal.amb);
   setScene('level'); playBgm(bgmName('level'));
 }
@@ -500,16 +544,18 @@ function retryAfterFail() { if (R && R.bossLost) enterBoss(); else startLevel(R.
 // Three hurts of either kind defeat it. The level clock is frozen here.
 const BOSS_W = 22, BOSS_H = 28, BOSS_HP = 3;
 function enterBoss() {
-  const spec = R.spec, A = buildBossArena();
+  // the arena is as wide as the whole view (more than one screen's worth on wide phones)
+  const spec = R.spec, A = buildBossArena(Math.max(ARENA_COLS, Math.ceil((LW + 2 * EXW) / TS)));
   R.d = { ...R.d, ...A }; R.cols = A.cols; R.grid = A.grid.map(r => r.slice());
   R.bubbles = []; R.coinsList = []; R.enemies = []; R.items = []; R.shots = []; R.pops = []; R.parts = [];
-  R.finish = null; R.cam = 0; R.checkX = 2 * TS; R.banner = 0; R.flower = false; R.star = 0;
+  { const [lo, hi] = camRange(); R.cam = (lo + hi) / 2; }
+  R.finish = null; R.checkX = 2 * TS; R.banner = 0; R.flower = false; R.star = 0;
   R.eggs = 0; R.hearts = 3; R.bossLost = false; R.invuln = 60; R.shotCool = 0;
   const p = R.player; p.x = 2 * TS; p.y = GROUND * TS - p.h; p.vx = p.vy = 0; p.onGround = true; p.face = 1; jumpBuf = 0;
   const bk = (tx) => ({ x: tx * TS + TS / 2, y: 11 * TS, ready: true, cd: 0 });
   R.boss = {
     kind: spec.boss, x: A.cols * TS - 40, y: GROUND * TS - BOSS_H, w: BOSS_W, h: BOSS_H, phase: 'intro', t: 0, dmg: 0, hurtT: 0, qn: 0,
-    shotT: 80, wind: 0, windKind: 0, projs: [], baskets: [bk(6), bk(13)], rng: mulberry32((R.runSeed ^ 0xb055) >>> 0), shake: 0,
+    shotT: 80, wind: 0, windKind: 0, projs: [], baskets: [bk(6 + ((A.cols - ARENA_COLS) >> 1)), bk(13 + ((A.cols - ARENA_COLS) >> 1))], rng: mulberry32((R.runSeed ^ 0xb055) >>> 0), shake: 0,
   };
   C = null; QZ = null; hudEl.textContent = tr('boss_name_' + spec.boss);
   setAmb(R.th.pal.amb); setScene('level'); playBgm(bgmName('boss')); SFX.roar();
@@ -704,8 +750,11 @@ function tickLevel() {
   if (R.t % 30 === 0) hudEl.textContent = `${tr('find')} ${R.spec.targets[R.next] ?? ''} · ${fmtTime(R.timeLeft)}`;
 }
 
+// R.cam is the world x at the left edge of the 960x544 design area; the view reaches EXW pixels further to each side,
+// so the camera stays inside [EXW, cols*TS - LW - EXW] and the view never goes past either end of the level.
+const camRange = () => { const lo = EXW; return [lo, Math.max(lo, R.cols * TS - LW - EXW)]; };
 function camFollow() {
-  const p = R.player, want = clamp(p.x - 120, 0, R.cols * TS - LW);
+  const p = R.player, [lo, hi] = camRange(), want = R.boss ? (lo + hi) / 2 : clamp(p.x - 120 + EXW, lo, hi);
   R.cam += (want - R.cam) * 0.14;
   if (Math.abs(want - R.cam) < 0.3) R.cam = want;
 }
@@ -914,6 +963,7 @@ function update() {
 }
 
 // ---------------- drawing helpers ----------------
+function veil(col) { g.fillStyle = col; g.fillRect(-EX - 2, -EY - 2, UW + 2 * EX + 4, UH + 2 * EY + 4); } // tints the whole screen, not just the 960x544 design area
 function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
 function rrs(x, y, w, h, r, col, lw) { g.beginPath(); g.roundRect(x, y, w, h, r); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); }
 function txt(s, x, y, size, col = '#fff', align = 'center', stroke = null, weight = 800) {
@@ -938,7 +988,7 @@ function button(label, x, y, w, h, fn, o = {}) {
   let size = o.size || 26; // shrink long labels (e.g. in Spanish) so they always fit inside the button
   for (g.font = `800 ${size}px ${FONT}`; size > 11 && g.measureText(label).width > w - 22; ) { size--; g.font = `800 ${size}px ${FONT}`; }
   txt(label, x + w / 2, y + h / 2 + 1, size, '#fff', 'center', INK);
-  if (!dis) btns.push({ x, y, w, h, fn });
+  if (!dis) { const m = g.getTransform(); btns.push({ x: x + (m.e - ox) / S, y: y + (m.f - oy) / S, w, h, fn }); } // (honours a g.translate used to move HUD / map buttons to the screen edges)
 }
 function starPath(cx, cy, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const rad = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); } g.closePath(); }
 function star(cx, cy, r, on) { starPath(cx, cy, r); g.fillStyle = on ? '#ffd23f' : '#9aa4bd'; g.fill(); g.lineWidth = Math.max(2, r / 5); g.strokeStyle = INK; g.lineJoin = 'round'; g.stroke(); }
@@ -956,10 +1006,25 @@ function numberBubble(x, y, n, r, wob = 0) {
 function drawSpriteBig(img, cx, feet, sc, flip) {
   g.imageSmoothingEnabled = false; g.save(); g.translate(cx, feet); g.scale(flip ? -sc : sc, sc); g.drawImage(img, -img.width / 2, -img.height + 1); g.restore();
 }
-function layer(img, off) { const o = -(Math.round(off) % LW); wg.drawImage(img, o, 0); wg.drawImage(img, o + LW, 0); }
-function blitWorld() { g.imageSmoothingEnabled = false; g.drawImage(wc, 0, 0, UW, UH); }
+// The world canvas is (LW + 2*EXW) x (LH + 2*EYW): the 320x181 design view sits at (EXW, EYW) and the extra margin
+// fills wide / tall screens. A parallax layer repeats sideways; on tall screens its top and bottom rows are stretched.
+function layer(img, off) {
+  const W = wc.width; let x = ((EXW - Math.round(off)) % LW + LW) % LW - LW;
+  for (; x < W; x += LW) {
+    wg.drawImage(img, x, EYW);
+    if (EYW) { wg.drawImage(img, 0, 0, LW, 1, x, 0, LW, EYW); wg.drawImage(img, 0, LH - 1, LW, 1, x, EYW + LH, LW, EYW); }
+  }
+}
+function blitWorld() { g.imageSmoothingEnabled = false; g.drawImage(wc, -EXW * SC, -EYW * SC, wc.width * SC, wc.height * SC); }
 function scenery(th, off) {
-  wg.drawImage(th.sky, 0, 0); layer(th.clouds, off * 0.3); layer(th.far, off * 0.6); layer(th.mid, off * 0.9); layer(th.near, off * 1.4);
+  const W = wc.width;
+  if (EYW) { wg.drawImage(th.skyCol, 0, 0, 1, 1, 0, 0, W, EYW); wg.drawImage(th.skyCol, 0, LH - 1, 1, 1, 0, EYW + LH, W, EYW); }
+  wg.drawImage(th.sky, EXW, EYW);
+  if (EXW) { // wide screens: the sky continues mirrored on the left and repeated on the right (no sun / moon is repeated)
+    wg.save(); wg.translate(EXW, 0); wg.scale(-1, 1); wg.drawImage(th.sky, 0, EYW); wg.restore();
+    wg.drawImage(th.sky, EXW + LW, EYW);
+  }
+  layer(th.clouds, off * 0.3); layer(th.far, off * 0.6); layer(th.mid, off * 0.9); layer(th.near, off * 1.4);
 }
 function backdrop(name, off = 0) { scenery(getTheme(name), off); blitWorld(); }
 function flipDraw(ctx, img, x, y, flip) {
@@ -998,8 +1063,9 @@ function drawBoss(cam) {
 function drawLevel() {
   const th = R.th, cam = Math.round(R.cam), p = R.player;
   scenery(th, cam * 0.4);
-  wg.save(); wg.translate(0, -CAMY);
-  const tx0 = Math.max(0, Math.floor(cam / TS)), tx1 = Math.min(R.cols - 1, Math.floor((cam + LW) / TS));
+  wg.save(); wg.translate(EXW, EYW - CAMY);
+  const tx0 = Math.max(0, Math.floor((cam - EXW) / TS)), tx1 = Math.min(R.cols - 1, Math.floor((cam + LW + EXW) / TS));
+  const rowsEnd = ROWS + (EYW ? Math.ceil(EYW / TS) + 1 : 0); // tall screens: the ground goes on below the last row
   for (let tx = Math.max(3, tx0 - 3); tx <= Math.min(R.cols - 1, tx1 + 3); tx++) {
     if (R.grid[GROUND][tx] === T.GRASS && !R.grid[GROUND - 1][tx] && !R.grid[GROUND - 1][Math.min(R.cols - 1, tx + 1)] && (tx * 7 + 3) % 9 === 0 && tx * TS < R.d.flagX - 40) drawDecor(wg, th, tx * TS - cam, GROUND * TS, tx, R.t);
   }
@@ -1007,8 +1073,8 @@ function drawLevel() {
   for (const cx of R.d.checkpoints) drawCheckpoint(wg, cx - cam, GROUND * TS, R.checkOn.has(cx));
   drawGoal(wg, R.d.flagX - cam, GROUND * TS, R.t);
   for (const it of R.items) if (it.state === 'rise') drawItem(it, cam);
-  for (let ty = 0; ty < ROWS; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-    const t = R.grid[ty][tx]; if (!t) continue;
+  for (let ty = 0; ty < rowsEnd; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    const t = ty < ROWS ? R.grid[ty][tx] : (R.grid[ROWS - 1][tx] === T.DIRT ? T.DIRT : 0); if (!t) continue;
     let v = '';
     if (t === T.PIPE) v = (ty > 0 && R.grid[ty - 1][tx] === T.PIPE ? 'b' : 't') + (tx > 0 && R.grid[ty][tx - 1] === T.PIPE ? 'r' : 'l');
     const img = th.tile(t, v, t === T.QBLOCK ? Math.floor(R.t / 22) % 2 : 0);
@@ -1035,7 +1101,7 @@ function drawLevel() {
   }
   for (const s of R.shots) { const im = s.egg ? art.proj.egg : art.items.shuriken[Math.floor(s.t / 3) % 2]; wg.drawImage(im, Math.round(s.x - cam - im.width / 2), Math.round(s.y - im.height / 2)); }
   if (R.lava) { // the pits of the Lava Realm are lava (drawn over whatever falls in)
-    for (let tx = tx0; tx <= tx1; tx++) if (!R.grid[GROUND][tx] && tx >= 3 && tx * TS < R.d.flagX) drawLava(wg, tx * TS - cam, GROUND * TS + 4, TS, ROWS * TS - GROUND * TS - 4, R.t);
+    for (let tx = tx0; tx <= tx1; tx++) if (!R.grid[GROUND][tx] && tx >= 3 && tx * TS < R.d.flagX) drawLava(wg, tx * TS - cam, GROUND * TS + 4, TS, ROWS * TS - GROUND * TS - 4 + EYW + 2, R.t);
   }
   for (const q of R.parts) { wg.fillStyle = q.col; wg.fillRect(Math.round(q.x - cam), Math.round(q.y), 2, 2); }
   wg.restore();
@@ -1045,18 +1111,18 @@ function drawLevel() {
   // hi-res layer: number bubbles, popups
   const wx = x => (x - cam) * SC, wy = y => (y - CAMY) * SC;
   for (const b of R.bubbles) {
-    if (b.taken) continue; const sx = wx(b.x); if (sx < -50 || sx > UW + 50) continue;
+    if (b.taken) continue; const sx = wx(b.x); if (sx < -EX - 50 || sx > UW + EX + 50) continue;
     numberBubble(sx, wy(b.y) + Math.sin(R.t * 0.07 + b.id) * 4, b.n, 28, b.wob);
   }
   for (const q of R.pops) {
     g.globalAlpha = Math.min(1, (70 - q.t) / 20);
     g.font = `800 26px ${FONT}`; const hw = Math.min(g.measureText(q.text).width / 2 + 12, UW / 2 - 4); // keep the whole popup on screen
-    txt(q.text, clamp(wx(q.x), hw, UW - hw), wy(q.y) - q.t * 0.8, 26, q.color, 'center', INK);
+    txt(q.text, clamp(wx(q.x), hw - EX, UW + EX - hw), wy(q.y) - q.t * 0.8, 26, q.color, 'center', INK);
   }
   g.globalAlpha = 1;
-  if (R.flash > 0) { g.fillStyle = `rgba(230,40,50,${R.flash / 16 * 0.32})`; g.fillRect(0, 0, UW, UH); }
+  if (R.flash > 0) veil(`rgba(230,40,50,${R.flash / 16 * 0.32})`);
   drawHud();
-  if (R.finish) { g.fillStyle = 'rgba(255,255,255,' + Math.min(0.5, R.finish.t / 60) + ')'; g.fillRect(0, 0, UW, UH); txt(tr('level_clear'), UW / 2, 210, 64, '#e63946', 'center', INK); }
+  if (R.finish) { veil('rgba(255,255,255,' + Math.min(0.5, R.finish.t / 60) + ')'); txt(tr('level_clear'), UW / 2, 210, 64, '#e63946', 'center', INK); }
 }
 
 function drawHud() { if (R.boss) drawBossHud(); else drawFindHud(); drawHudCommon(); }
@@ -1067,6 +1133,7 @@ function heart(cx, cy, s, on) {
 }
 function drawBossHud() {
   const B = R.boss, nm = tr('boss_name_' + R.spec.boss);
+  g.save(); g.translate(HL, HT); // left group: out to the left screen edge
   // lives
   g.fillStyle = 'rgba(20,16,36,.84)'; rr(12, 10, 190, 60, 16); rrs(12, 10, 190, 60, 16, '#c1121f', 3);
   txt(tr('hearts'), 26, 26, 16, '#ffd0e0', 'left', null, 700);
@@ -1081,12 +1148,14 @@ function drawBossHud() {
     g.fillStyle = alive ? '#ff6b00' : 'rgba(255,255,255,.18)'; rr(x, 42, 102, 16, 8);
     if (alive) { g.fillStyle = '#ffb703'; rr(x + 5, 45, 92, 5, 3); }
   }
+  g.restore(); g.save(); g.translate(HR, HT); // right group: out to the right screen edge
   // eggs
   g.fillStyle = 'rgba(20,16,36,.84)'; rr(630, 10, 132, 60, 16); rrs(630, 10, 132, 60, 16, R.eggs ? '#fffaf0' : '#59607a', 3);
   g.imageSmoothingEnabled = false;
   for (let i = 0; i < 3; i++) { g.globalAlpha = i < R.eggs ? 1 : 0.25; g.drawImage(art.proj.egg, 644 + i * 28, 20, 24, 30); }
   g.globalAlpha = 1;
   txt(R.eggs ? (isTouch ? '\u2726' : 'X') + ' ' + tr('throw_hint') : '', 696, 60, 12, '#ffd0e0', 'center', null, 700);
+  g.restore();
   if (B.phase === 'intro') { // introduction banner
     const a = Math.min(1, B.t / 20, (130 - B.t) / 20); g.globalAlpha = Math.max(0, a);
     g.fillStyle = 'rgba(20,16,36,.86)'; rr(UW / 2 - 330, 110, 660, 130, 20); rrs(UW / 2 - 330, 110, 660, 130, 20, '#ff6b00', 4);
@@ -1101,6 +1170,7 @@ function drawFindHud() {
   g.font = `800 22px ${FONT}`; const labelW = g.measureText(labelText).width;
   const x0 = 12 + 14 + labelW + 12, avail = 572 - x0 - 10;
   const sw = clamp(Math.floor(avail / tg.length) - gapw, 24, 38), pw = x0 - 12 + tg.length * (sw + gapw) + 6;
+  g.save(); g.translate(HL, HT); // left group: out to the left screen edge
   g.fillStyle = 'rgba(20,16,36,.84)'; rr(12, 10, pw, 60, 16); rrs(12, 10, pw, 60, 16, '#c1121f', 3);
   txt(labelText, 26, 40, 22, '#fff', 'left');
   tg.forEach((n, i) => {
@@ -1109,6 +1179,7 @@ function drawFindHud() {
     if (cur) { g.strokeStyle = '#ffd23f'; g.lineWidth = 3 + Math.sin(R.t * 0.2) * 1.5; g.beginPath(); g.roundRect(x - 2, y - 2, sw + 4, 44, 12); g.stroke(); }
     txt(String(n), x + sw / 2, y + 21, n > 9 ? (sw < 34 ? 17 : 20) : 25, done ? INK : cur ? INK : 'rgba(255,255,255,.55)');
   });
+  g.restore(); g.save(); g.translate(HR, HT); // right group: out to the right screen edge
   // the clock
   const secs = Math.ceil(R.timeLeft / 60), low = secs <= 30, crit = secs <= 10, hit = R.timeHit > 0 && Math.floor(R.timeHit / 5) % 2 === 0;
   const tcol = hit || (crit && Math.floor(R.t / 15) % 2 === 0) ? '#ff5a5a' : low ? '#ffb347' : '#fff';
@@ -1118,8 +1189,10 @@ function drawFindHud() {
   txt(fmtTime(R.timeLeft), 752, 34, 30, tcol, 'right');
   g.fillStyle = 'rgba(255,255,255,.18)'; rr(642, 55, 108, 8, 4);
   g.fillStyle = tcol; if (R.timeLeft > 0) rr(642, 55, Math.max(8, 108 * R.timeLeft / (R.spec.time * 60)), 8, 4);
+  g.restore();
 }
 function drawHudCommon() {
+  g.save(); g.translate(HR, HT); // power-ups, coins and pause: out to the right screen edge
   // active power-ups
   let py = 78;
   g.imageSmoothingEnabled = false;
@@ -1142,6 +1215,7 @@ function drawHudCommon() {
   txt(String(R.coins), UW - 80, 33, 28, '#fff', 'right');
   if (scene === 'level') button('II', UW - 52, 10, 40, 44, () => { prevScene = 'level'; setScene('pause'); }, { color: '#ff8fb1', dark: '#c24d77', size: 22 });
   else { g.fillStyle = '#c24d77'; rr(UW - 52, 10, 40, 44, 16); txt('II', UW - 32, 33, 22, '#fff', 'center', INK); }
+  g.restore();
   if (R.banner > 0) {
     const a = Math.min(1, R.banner / 30, (190 - R.banner) / 20); g.globalAlpha = a;
     g.fillStyle = 'rgba(20,16,36,.82)'; rr(UW / 2 - 300, 100, 600, 112, 20); rrs(UW / 2 - 300, 100, 600, 112, 20, '#c1121f', 4);
@@ -1278,19 +1352,23 @@ const NODES2 = [{ x: 130, y: 330 }, { x: 300, y: 372 }, { x: 480, y: 256 }, { x:
 function drawMap() {
   const w2 = curWorld === 2, NODES = w2 ? NODES2 : NODES1, lvls = worldLevels(curWorld);
   backdrop(mapTheme(), sceneT * 0.1);
-  g.fillStyle = w2 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.10)'; g.fillRect(0, 0, UW, UH);
+  veil(w2 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.10)');
   drawAmb();
+  g.save(); g.translate(HL, HT); // title block: out to the top-left screen corner
   txt(tr('title'), 34, 52, 50, '#e63946', 'left', '#fff', 900);
   txt(tr('map_title'), 36, 98, 24, '#fff', 'left', INK);
+  g.restore();
   // world tabs (World 2 stays locked until the World 1 boss is beaten)
   [1, 2].forEach((w, i) => {
     const open = w === 1 || world2Open(), on = w === curWorld, lab = (open ? '' : '\ud83d\udd12 ') + w + ' \u00b7 ' + tr('world' + w);
     button(lab, 226 + i * 178, 16, 168, 40, () => switchWorld(w), { color: on ? (w === 2 ? '#ff6b00' : '#e63946') : open ? '#fff' : '#9aa4bd', dark: on ? (w === 2 ? '#a83c00' : '#9a1a24') : '#adb5bd', size: 18 });
   });
   // language chips
+  g.save(); g.translate(HR, HT); // top-right screen corner
   [['en', 'EN'], ['es', 'ES']].forEach(([l, label], i) => button(label, UW - 130 + i * 62, 16, 54, 40, () => setLang(l), { color: lang === l ? '#e63946' : '#fff', dark: lang === l ? '#9a1a24' : '#adb5bd', size: 20 }));
+  g.restore();
   // grown-ups corner (progress report behind a quick sum)
-  if (scene === 'map') button('\ud83d\udc6a ' + tr('grownups'), 8, 480, 136, 42, showParent, { color: '#adb5bd', dark: '#6c757d', size: 17 });
+  if (scene === 'map') { g.save(); g.translate(HL, Math.max(0, EY - safe.b / (S / dpr))); button('\ud83d\udc6a ' + tr('grownups'), 8, 480, 136, 42, showParent, { color: '#adb5bd', dark: '#6c757d', size: 17 }); g.restore(); }
   // path
   g.lineCap = 'round'; g.lineJoin = 'round';
   const pathD = () => { g.beginPath(); NODES.forEach((n, i) => { if (!i) g.moveTo(n.x, n.y); else { const a = NODES[i - 1]; g.quadraticCurveTo((a.x + n.x) / 2, (a.y + n.y) / 2 + (i % 2 ? -50 : 50), n.x, n.y); } }); };
@@ -1322,7 +1400,7 @@ function drawMap() {
 
 // ---------------- other scenes ----------------
 function drawPause() {
-  g.fillStyle = 'rgba(10,10,24,.62)'; g.fillRect(0, 0, UW, UH);
+  veil('rgba(10,10,24,.62)');
   panel(UW / 2 - 220, 110, 440, 320);
   txt(tr('pause'), UW / 2, 170, 44, INK);
   button(tr('resume'), UW / 2 - 130, 205, 260, 62, resumeGame, { color: '#51cf66', dark: '#2b8a3e', size: 30 });
@@ -1330,7 +1408,7 @@ function drawPause() {
   [['en', 'EN'], ['es', 'ES']].forEach(([l, label], i) => button(label, UW / 2 - 66 + i * 76, 362, 56, 44, () => setLang(l), { color: lang === l ? '#e63946' : '#fff', dark: lang === l ? '#9a1a24' : '#adb5bd', size: 20 }));
 }
 function drawTimeUp() {
-  g.fillStyle = 'rgba(10,10,24,.66)'; g.fillRect(0, 0, UW, UH);
+  veil('rgba(10,10,24,.66)');
   panel(UW / 2 - 290, 60, 580, 420);
   const cx = UW / 2, cy = 142, bl = R && R.bossLost;
   if (bl) { // lost the boss fight: three empty hearts
@@ -1373,14 +1451,14 @@ function drawResult() {
 function draw() {
   btns = [];
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0b0b18'; g.fillRect(0, 0, canvas.width, canvas.height);
-  g.setTransform(S, 0, 0, S, ox, oy); g.save(); g.beginPath(); g.rect(0, 0, UW, UH); g.clip();
+  g.setTransform(S, 0, 0, S, ox, oy); g.save(); g.beginPath(); g.rect(-EX, -EY, UW + 2 * EX, UH + 2 * EY); g.clip(); // the whole screen (the 960x544 design area is its centre)
   if (scene === 'title' || scene === 'map') drawMap();
   else if (scene === 'level' || scene === 'pause' || scene === 'quiz' || scene === 'timeup') {
     if (R) drawLevel();
-    if (scene === 'quiz') { g.fillStyle = 'rgba(10,10,24,.55)'; g.fillRect(0, 0, UW, UH); drawQuizPanel(); }
+    if (scene === 'quiz') { veil('rgba(10,10,24,.55)'); drawQuizPanel(); }
     if (scene === 'pause') { if (prevScene !== 'level') drawMap(); drawPause(); }
     if (scene === 'timeup') drawTimeUp();
-  } else if (scene === 'challenge') { backdrop(R.spec.theme, sceneT * 0.2); g.fillStyle = 'rgba(10,10,24,.28)'; g.fillRect(0, 0, UW, UH); drawQuizPanel(); }
+  } else if (scene === 'challenge') { backdrop(R.spec.theme, sceneT * 0.2); veil('rgba(10,10,24,.28)'); drawQuizPanel(); }
   else if (scene === 'result') drawResult();
   for (const q of confetti) { g.globalAlpha = clamp(q.life / 30, 0, 1); g.fillStyle = q.col; g.fillRect(q.x, q.y, q.s, q.s); }
   g.globalAlpha = 1;
@@ -1537,3 +1615,7 @@ if (params.has('autostart') || params.has('level')) {
   if (params.has('bot')) bot = true;
 }
 requestAnimationFrame(frame);
+// installable + offline: the service worker keeps a copy of the game (only on http(s); skipped for ?debug test runs)
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !debug) {
+  addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}

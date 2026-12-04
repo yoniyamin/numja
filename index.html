@@ -2,6 +2,14 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Numja</title><link rel="icon" href="./assets/icon.svg">
+<!-- installable app (PWA): manifest, icons and the iPhone / iPad "Add to Home Screen" settings -->
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Numja">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
 <link rel="preload" href="./assets/fonts/lilitaone-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./assets/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./style.css"></head>
@@ -35,5 +43,7 @@
     </div>
   </div>
 </section>
+<!-- shown only on touch devices held upright: the game is played sideways -->
+<div id="rotate" role="alert" aria-live="assertive"><div class="rot-phone" aria-hidden="true"></div><p id="rotate-text"></p></div>
 <script type="module" src="./client.js"></script>
 </body></html>
