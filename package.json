@@ -1,0 +1,13 @@
+{
+  "name": "numja",
+  "version": "1.0.0",
+  "description": "Numja: a ninja-themed, Mario-style platformer that helps kids aged 6-7 practise the numbers 1-15 (English / Spanish).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

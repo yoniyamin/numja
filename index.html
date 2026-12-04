@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Numja</title><link rel="icon" href="./assets/icon.svg">
+<link rel="preload" href="./assets/fonts/lilitaone-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css"></head>
+<body>
+<canvas id="game" aria-label="Numja playfield"></canvas>
+<p id="hud" class="sr" aria-live="polite"></p>
+<button id="mute" type="button" aria-label="Sound">🔊</button>
+<section id="card">
+  <div class="floaters" aria-hidden="true">
+    <i style="--x:7%;--y:16%;--c:#ffd23f;--r:-10deg;--d:0s">1</i>
+    <i style="--x:15%;--y:62%;--c:#ff8fb1;--r:8deg;--d:-.8s">2</i>
+    <i style="--x:5%;--y:80%;--c:#7be0ff;--r:-6deg;--d:-1.6s">3</i>
+    <i style="--x:20%;--y:30%;--c:#8be28b;--r:12deg;--d:-2.2s">4</i>
+    <i style="--x:86%;--y:20%;--c:#ff9f43;--r:9deg;--d:-.4s">5</i>
+    <i style="--x:93%;--y:56%;--c:#ffd23f;--r:-8deg;--d:-1.2s">7</i>
+    <i style="--x:80%;--y:76%;--c:#7be0ff;--r:6deg;--d:-2s">9</i>
+    <i style="--x:92%;--y:86%;--c:#ff8fb1;--r:-12deg;--d:-2.8s">6</i>
+  </div>
+  <div class="card-box">
+    <div class="pig" aria-hidden="true">
+      <canvas id="pig-idle" width="160" height="176"></canvas>
+      <canvas id="pig-jump" width="160" height="176"></canvas>
+    </div>
+    <h1 id="card-title"></h1>
+    <p id="card-sub"></p>
+    <div class="langs"><button id="lang-en" type="button">English</button><button id="lang-es" type="button">Español</button></div>
+    <button id="start" type="button"></button>
+    <div class="card-foot">
+      <p id="card-keys"></p>
+      <button id="parent-btn" type="button"></button>
+    </div>
+  </div>
+</section>
+<script type="module" src="./client.js"></script>
+</body></html>
