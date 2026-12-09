@@ -11,11 +11,13 @@ English · [Español](#español)
 
 - **Platformer first, worksheet second.** Short, friendly levels with coins, `?` blocks and enemies. Every level ends with a number challenge at the torii gate / castle.
 - **Practises the same skills as the worksheets:** writing (tracing) numbers, counting dots, finding the missing number, what comes before or after, and bigger or smaller. **World 2** adds harder patterns: several missing numbers in a row, the number *in between*, and *putting numbers in order*.
-- **Two worlds.** **World 1 · Ninja Lands** (numbers 1–15) and **World 2 · Lava Realm** (16–20, then counting up to 50 in tens). World 2 unlocks when you beat the boss of World 1.
+- **Two worlds.** **World 1 · Ninja Lands** (numbers 1–15) and **World 2 · Lava Realm** (16–20, then counting up to 50 in tens). World 2 unlocks when **all five World 1 missions** are cleared (any level in an open world can be replayed freely).
+- **Easy / Normal / Hard** difficulty on the world map (saved on this device). Hard uses harder questions and tougher bosses; Easy adds **+30 seconds** per level.
 - **Two bosses.** The **Fire Chicken** (end of World 1) shoots fireballs, and the **Crispy Fried Chicken** (end of World 2) lobs hot potatoes. Every time a boss hits you, you answer a question: a right answer hurts the boss, a wrong one costs you a heart (you have 3). Three hurts defeat the boss, and you can also grab **eggs** from the baskets and throw them at it. If you lose all hearts you simply try the boss again.
 - **A grown-ups page** (the "Grown-ups" button, behind a quick adult sum) with average time per question type, accuracy by type and by number range, the numbers that need practice, tips for home, and print / CSV export / reset.
 - **No lives in the levels, no game over.** Touching an enemy knocks you back and costs **5 seconds**. If the clock runs out, a friendly "Time's up!" screen lets you try again. (The clock stops during boss fights.)
-- **Power-ups.** A **shuriken flower** lets you throw ninja stars. An **invincibility star** lasts about 8 seconds.
+- **Power-ups** from `?` blocks (varies by level): **shuriken flower** (throw stars), **super star** (~8 s invincibility), **spring shoes**, **coin magnet**, **hourglass** (+15 s), **shield** (blocks one hit), **fart box** (hover boost), **ninja buddy** (auto stars), **hammer** (~10 s — smash floating **brick** blocks from the side or below; `?` blocks still ask questions), and in World 2 **piggy car** (faster, rams enemies; **X** toggles headlights instead of throwing). Pip’s look changes while each power is active (flower, tint, bubble, car, and so on); timed powers **blink in the last ~2 seconds** before they run out.
+- **Stuck on a question?** Every quiz (block, gate challenge, or boss) has a **Skip** button and **S** on the keyboard. Skipping gives you a fresh question and does not count that round toward challenge stars; skips are noted in the grown-ups log.
 - **Wrong numbers never trap you.** Decoy bubbles are smaller to touch and are harmless while you are in the air (for example jumping over a hole).
 - **Questions are read aloud** in English or Spanish. Press the speaker button, or **R**, to hear them again.
 - **Different every run.** The level layout stays the same so kids can learn it, but the questions, `?` block contents and decoy number bubbles change every time. A run avoids repeating the previous run's questions.
@@ -99,9 +101,11 @@ PORT=8080 npm start              # macOS / Linux
 |---|---|---|
 | Move | ← → or **A** **D** | on-screen left / right buttons |
 | Jump | **Space**, ↑ or **W** | jump button |
-| Throw a shuriken (with the flower) or an egg (boss fight) | **X**, **J** or **Shift** | throw button |
+| Throw a shuriken (flower / ninja buddy) or an egg (boss); in the **piggy car**, **X** toggles headlights | **X**, **J** or **Shift** | throw button (lights in car) |
+| Difficulty on the map | — | Easy / Normal / Hard chips under the world tabs |
 | Pause | **Esc** or **P** | pause button (top right) |
 | Hear the question again | **R** | speaker button |
+| Skip / new question (no star for that round) | **S** | "Skip" button |
 | Answer a multiple-choice question | **1**–**6** or click / tap | tap |
 | Clear a tracing | **C** | "Clear" button |
 | Switch world on the map | ↑ / ↓ or **Tab** | world tabs at the top |
@@ -121,31 +125,31 @@ PORT=8080 npm start              # macOS / Linux
 | # | Level | Numbers | Time | Enemies |
 |---|---|---|---|---|
 | **World 1 · Ninja Lands** | | | | |
-| 1 | Bamboo Grove | 1–5 | 2:00 | oni |
-| 2 | Pagoda Village | 6–10 | 2:10 | oni, kappa |
-| 3 | Mount Fuji | 1–10 (includes **0** dot questions) | 2:50 | oni, kappa, bats |
-| 4 | Sakura Night | 11–15 | 2:20 | kappa, bats, spiked balls |
-| 5 | Ninja Castle | 1–15 | 3:00 | all of them, then the **Fire Chicken** |
+| 1 | Bamboo Grove | 1–5 | 3:00 (+30 s on Easy) | oni |
+| 2 | Pagoda Village | 6–10 | 3:10 | oni, kappa |
+| 3 | Mount Fuji | 1–10 (includes **0** dot questions) | 3:50 | oni, kappa, bats |
+| 4 | Sakura Night | 11–15 | 3:20 | kappa, bats, spiked balls |
+| 5 | Ninja Castle | 1–15 | 4:00 | all of them, then the **Fire Chicken** |
 | **World 2 · Lava Realm** | | | | |
-| 6 | Ember Cave | 16–20 | 2:20 | fire imps, magma slimes |
-| 7 | Magma Bridge | 21–25 | 2:30 | + flaming skulls |
-| 8 | Tens Forest | 10, 20, 30, 40, 50 (counting in tens) | 2:30 | slimes, skulls, fire bubbles |
-| 9 | Volcano Core | 26–35 | 3:10 | all four |
-| 10 | Demon Castle | 41–50 | 3:20 | all four, then the **Crispy Fried Chicken** |
+| 6 | Ember Cave | 16–20 | 3:20 | fire imps, magma slimes |
+| 7 | Magma Bridge | 21–25 | 3:30 | + flaming skulls |
+| 8 | Tens Forest | 10, 20, 30, 40, 50 (counting in tens) | 3:30 | slimes, skulls, fire bubbles |
+| 9 | Volcano Core | 26–35 | 4:10 | all four |
+| 10 | Demon Castle | 41–50 | 4:20 | all four, then the **Crispy Fried Chicken** |
 
-Levels unlock one after another on the world map. World 2 unlocks when the World 1 boss is beaten, and the map has a tab for each world.
+Within a world, **any mission can be selected** from the map (stars show clears; a blue “!” marks a suggested next mission). World 2 opens after **all five World 1 missions** are cleared.
 
 ### The boss fights
 
-- The boss arena has two ledges with **egg baskets** (they refill after a few seconds). The level clock is **paused**, so questions are never rushed.
+- The boss arena has two ledges with **egg baskets** (each pickup gives **1 egg**, up to 3; baskets refill after a few seconds). Bosses **move and patrol**; Fried Chicken can hop toward you. The level clock is **paused**, so questions are never rushed.
 - The **Fire Chicken** shoots fireballs along the ground (jump over them) or at head height (walk under them). The **Crispy Fried Chicken** lobs bouncing hot potatoes at you. The boss rears back just before it attacks.
 - When a boss attack (or the boss itself) touches you, a **boss question** appears. A right answer hurts the boss. A wrong answer costs **1 of your 3 hearts** and shows the right answer.
 - You can also throw an **egg** (**X**) at the boss: each egg that hits counts as one hurt.
-- **3 hurts (answers and eggs together) defeat the boss.** If all hearts are gone, you retry the boss arena. Beating the Fire Chicken unlocks World 2, and beating the Fried Chicken finishes the game.
+- **3–5 hurts** (answers and eggs together) defeat the boss depending on difficulty. If all hearts are gone, you retry the boss arena. Clearing all World 1 missions unlocks World 2; beating the Fried Chicken finishes the game.
 
 ### Question types
 
-Counting dots · missing number · what comes after / before · bigger / smaller · tracing a number (with the finger or mouse). **World 2** adds: several missing numbers in a row (tap the tiles in order), the number *between* two others, and putting numbers *in order* (smallest first).
+Counting dots · missing number · what comes after / before · bigger / smaller · **addition / subtraction** (from World 1 level 3 onward) · tracing a number (with the finger or mouse). **World 2** adds: several missing numbers in a row (tap the tiles in order), the number *between* two others, putting numbers *in order* (smallest first), and **adding three numbers**.
 
 **Two-digit numbers:** trace one digit, lift your finger, then trace the next. The ink stays on screen and keeps adding up until the whole number is covered.
 
@@ -196,6 +200,8 @@ URL parameters for testing, for example `http://localhost:3000/?level=3&seed=5`:
 | `speed=N` | run the game N times faster |
 | `debug` | debug mode (no speech or sound) |
 
+In the browser console, `window.__numja.runSelfTests()` runs layout, quiz and i18n checks; `window.__numja.sendAction({ type: '...' })` can jump to levels, bosses, set `difficulty`, `eggs`, `clear` progress, and more (see `doAction` in `client.js`).
+
 ## Troubleshooting
 
 - **Blank page or "Failed to load module":** you opened `index.html` directly. Use `npm start` instead.
@@ -218,8 +224,11 @@ Made with [OpenGame](https://github.com/nexu-io/opengame) (an AI game studio dri
 - Corre, salta y aplasta enemigos en **dos mundos ninja** (diez niveles), recoge las burbujas con los números **en orden** y supera el reto final: **repasar** números, **contar** puntos, encontrar el número que **falta**, qué número va **antes o después**, y cuál es **mayor o menor**. El **Mundo 2 (Reino de Lava)** añade patrones más difíciles: **varios números que faltan**, el número **del medio** y **ordenar** números.
 - **Dos jefes:** el **Pollo de Fuego** (fin del Mundo 1) y el **Pollo Frito Crujiente** (fin del Mundo 2, lanza patatas calientes). Cuando el jefe te golpea, respondes una pregunta: si aciertas, el jefe se debilita; si fallas, pierdes **1 de tus 3 corazones**. Con **3 golpes** (respuestas o **huevos** lanzados con **X**) el jefe cae. Al vencer al primero se desbloquea el Mundo 2.
 - **Rincón de adultos** (botón "Adultos", tras una suma sencilla): tiempo medio por tipo de pregunta, aciertos por tipo y por rango de números, y qué conviene reforzar, con opción de imprimir, descargar CSV o borrar los datos. Todo se guarda solo en este dispositivo.
+- **Fácil / Normal / Difícil** en el mapa (se guarda en el dispositivo). Difícil: preguntas más duras y jefes con más vida; Fácil: **+30 segundos** por nivel.
 - **Sin vidas en los niveles:** tocar a un enemigo resta 5 segundos. Si se acaba el tiempo, puedes intentarlo otra vez.
-- **Potenciadores:** la **flor shuriken** (lanza estrellas) y la **superestrella** (invencible unos 8 segundos).
+- **Potenciadores** (varían por nivel): flor shuriken, superestrella, zapatos de resorte, imán, reloj de arena (+15 s), escudo, caja de pedos (flotar), amigo ninja (lanza estrellas) y en el Mundo 2 el **coche cerdito** (más rápido, embiste enemigos; **X** = luces).
+- **Mundo 2** se desbloquea al superar **las 5 misiones del Mundo 1**; dentro de un mundo puedes elegir cualquier misión libremente.
+- Las cestas de huevos dan **1 huevo** (máx. 3), no 3 de golpe.
 - Las **preguntas se leen en voz alta** en español o inglés (botón del altavoz o tecla **R**).
 - Cada partida cambia las preguntas, los bloques `?` y los números señuelo.
 - Se juega con **teclado o pantalla táctil** y se puede cambiar de idioma en cualquier momento (**EN / ES** arriba a la derecha).

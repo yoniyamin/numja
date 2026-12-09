@@ -1,7 +1,7 @@
 // Numja service worker: lets the installed app start instantly and work offline.
 // Strategy: network first (so a new version of the game is picked up as soon as you are online),
 // falling back to the cached copy when offline. Bump CACHE if you ever need to force-clear old files.
-const CACHE = 'numja-v1';
+const CACHE = 'numja-v6';
 const FILES = [
   './', './index.html', './style.css', './client.js', './art.js', './i18n.js', './levels.js', './quiz.js', './parent.js',
   './kits/SafeAudioKit.js', './manifest.webmanifest',

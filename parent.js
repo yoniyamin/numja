@@ -1,8 +1,8 @@
 // Grown-ups corner: a progress report built from the learning log that the game keeps on this device.
-// Every answered question is logged as { t: time, k: kind, n: number, lv: level, w: world, ms: milliseconds, ok: 1 if right first try, tries }.
+// Every answered question is logged as { t: time, k: kind, n: number, lv: level, w: world, ms: milliseconds, ok: 1 if right first try, tries, sk: 1 if skipped }.
 // Nothing here leaves the device (the CSV is only downloaded when a grown-up asks for it).
 
-const KIND_ORDER = ['trace', 'count', 'missing', 'multi', 'after', 'before', 'between', 'bigger', 'smaller', 'order'];
+const KIND_ORDER = ['trace', 'count', 'missing', 'multi', 'after', 'before', 'between', 'bigger', 'smaller', 'order', 'add', 'sub', 'sum3'];
 const BUCKETS = [[1, 5], [6, 10], [11, 15], [16, 20], [21, 30], [31, 40], [41, 50]];
 
 function h(tag, attrs, ...kids) {

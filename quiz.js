@@ -15,32 +15,67 @@ export function shuffle(rng, arr) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-// the `count` values of `vals` closest to `answer` (excluding it), in random order
-function distract(rng, answer, vals, count, avoid = []) {
+
+const diffOpts = (opts = {}) => {
+  const d = opts.difficulty === 'easy' || opts.difficulty === 'hard' ? opts.difficulty : 'normal';
+  return {
+    d,
+    nChoices: d === 'hard' ? 4 : 3,
+    distractN: d === 'hard' ? 3 : 2,
+    nearSpan: d === 'easy' ? 2 : d === 'hard' ? 6 : 3,
+    wide: d === 'hard',
+  };
+};
+
+// the `count` values of `vals` closest to `answer` (excluding it), in random order; wide = mix in farther picks on Hard
+function distract(rng, answer, vals, count, avoid = [], wide = false) {
   const pool = vals.filter(v => v !== answer && !avoid.includes(v));
   pool.sort((a, b) => Math.abs(a - answer) - Math.abs(b - answer));
-  const near = pool.slice(0, Math.max(count, Math.min(4, pool.length)));
+  let near = pool.slice(0, Math.max(count + 2, Math.min(4, pool.length)));
+  if (wide && pool.length > near.length) {
+    const far = shuffle(rng, pool.slice(Math.min(4, pool.length)));
+    near = shuffle(rng, [...near, ...far.slice(0, Math.min(2, far.length))]);
+  }
   return shuffle(rng, near).slice(0, count);
 }
+function nearInts(rng, answer, span, capHi = 99) {
+  const near = [];
+  for (let v = Math.max(0, answer - span); v <= Math.min(capHi, answer + span); v++) near.push(v);
+  return near;
+}
 
-export const BLOCK_KINDS = ['count', 'missing', 'bigger', 'after', 'before', 'smaller'];
-export const BLOCK_KINDS_W2 = ['missing', 'multi', 'between', 'order', 'bigger', 'after', 'before', 'smaller'];
-export const KINDS = ['trace', 'count', 'missing', 'after', 'before', 'bigger', 'smaller', 'multi', 'between', 'order'];
+export const BLOCK_KINDS = ['count', 'missing', 'bigger', 'after', 'before', 'smaller', 'add', 'sub'];
+export const BLOCK_KINDS_W2 = ['missing', 'multi', 'between', 'order', 'bigger', 'after', 'before', 'smaller', 'add', 'sub', 'sum3'];
+export const KINDS = ['trace', 'count', 'missing', 'after', 'before', 'bigger', 'smaller', 'multi', 'between', 'order', 'add', 'sub', 'sum3'];
 
-// kind: count | missing | bigger | smaller | after | before | between | multi | order
+// kind: count | missing | bigger | smaller | after | before | between | multi | order | add | sub | sum3
 // opts.zero: allow "0 dots";  opts.step: numbers go up in steps (10 = counting by tens)
+// opts.difficulty: easy | normal | hard
 export function genQuestion(kind, range, rng, opts = {}) {
   const [lo, hi] = range, step = opts.step || 1;
+  const { nChoices, distractN, nearSpan, wide } = diffOpts(opts);
   const vals = []; for (let v = lo; v <= hi; v += step) vals.push(v);
   const pick = (a, b) => a + Math.floor(rng() * (b - a + 1));      // index helper
   const q = { kind, answer: 0, choices: [], n: 0 };
-  const three = answer => shuffle(rng, [answer, ...distract(rng, answer, vals, 2)]);
+  const mkChoices = answer => {
+    const cap = Math.max(15, hi + (wide ? 12 : 6));
+    const pool = nearInts(rng, answer, nearSpan, cap);
+    if (wide) for (let v = lo; v <= cap; v += step) if (!pool.includes(v)) pool.push(v);
+    const dist = distract(rng, answer, pool.length ? pool : vals, distractN, [], wide);
+    while (dist.length < distractN) {
+      const extra = vals[pick(0, vals.length - 1)];
+      if (extra !== answer && !dist.includes(extra)) dist.push(extra);
+    }
+    return shuffle(rng, [answer, ...dist]).slice(0, nChoices);
+  };
+  const three = answer => mkChoices(answer);
   if (kind === 'count') {
-    const zero = !!opts.zero && rng() < 0.18;
-    const n = zero ? 0 : randInt(rng, lo, hi);
+    const zero = !!opts.zero && rng() < (wide ? 0.22 : 0.18);
+    const span = wide ? 4 : nearSpan;
+    const n = zero ? 0 : randInt(rng, lo, Math.min(hi, wide ? hi : Math.min(hi, lo + 8)));
     q.n = n; q.answer = n;
-    const near = []; for (let v = Math.max(0, n - 3); v <= Math.min(15, n + 3); v++) near.push(v);
-    q.choices = shuffle(rng, [n, ...distract(rng, n, near, 2)]);
+    const near = nearInts(rng, n, span, Math.min(15, hi + span));
+    q.choices = shuffle(rng, [n, ...distract(rng, n, near, distractN, [], wide)]).slice(0, nChoices);
   } else if (kind === 'missing') {
     const len = Math.min(5, vals.length), s = pick(0, vals.length - len);
     q.seq = vals.slice(s, s + len);
@@ -76,8 +111,27 @@ export function genQuestion(kind, range, rng, opts = {}) {
     if (b2 === b1) b2 = b1 === inner[inner.length - 1] ? b1 - 1 : b1 + 1;
     q.blanks = [b1, b2].sort((a, b) => a - b);
     q.answers = q.blanks.map(i => q.seq[i]); q.answer = q.answers[0];
-    q.choices = shuffle(rng, [...q.answers, ...distract(rng, q.answers[0], vals, 2, q.answers)]);
-  } else { // order: tap the numbers from smallest to biggest
+    const extra = distract(rng, q.answers[0], vals, distractN, q.answers, wide);
+    const merged = new Set(q.answers);
+    for (const v of extra) { if (merged.size >= nChoices) break; merged.add(v); }
+    let guardM = 0;
+    while (merged.size < nChoices && guardM++ < 40) merged.add(vals[pick(0, vals.length - 1)]);
+    q.choices = shuffle(rng, [...merged]);
+  } else if (kind === 'add') {
+    const a = randInt(rng, lo, hi), b = randInt(rng, lo, Math.min(hi, wide ? hi : Math.min(hi, a + 8)));
+    q.a = a; q.b = b; q.answer = a + b;
+    q.choices = three(q.answer);
+  } else if (kind === 'sub') {
+    let a = randInt(rng, lo, hi), b = randInt(rng, lo, hi), guard = 0;
+    while (a < b && guard++ < 60) { a = randInt(rng, lo, hi); b = randInt(rng, lo, a); }
+    if (a < b) { a = b; }
+    q.a = a; q.b = b; q.answer = a - b;
+    q.choices = three(q.answer);
+  } else if (kind === 'sum3') {
+    const a = randInt(rng, lo, Math.min(hi, 20)), b = randInt(rng, lo, Math.min(hi, 15)), c = randInt(rng, lo, Math.min(hi, 15));
+    q.a = a; q.b = b; q.c = c; q.answer = a + b + c;
+    q.choices = three(q.answer);
+  } else if (kind === 'order') { // tap the numbers from smallest to biggest
     const cnt = Math.min(vals.length, rng() < 0.5 ? 3 : 4), chosen = [];
     while (chosen.length < cnt) { const v = vals[pick(0, vals.length - 1)]; if (!chosen.includes(v)) chosen.push(v); }
     q.answers = chosen.slice().sort((a, b) => a - b); q.answer = q.answers[0];

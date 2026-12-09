@@ -5,45 +5,78 @@ export const T = { EMPTY: 0, GRASS: 1, DIRT: 2, BRICK: 3, QBLOCK: 4, USED: 5, PI
 
 const seq = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
-// Two worlds of five levels each. `num` is the level number inside its world; the last level of each world ends with a boss.
+const POOL_BASIC = [
+  { kind: 'flower', w: 3 }, { kind: 'star', w: 2 },
+  { kind: 'spring', w: 2 }, { kind: 'magnet', w: 1 }, { kind: 'hourglass', w: 1 },
+];
+const POOL_W1_LATE = [...POOL_BASIC, { kind: 'shield', w: 1 }, { kind: 'ninja', w: 1 }, { kind: 'fart_box', w: 1 }, { kind: 'hammer', w: 1 }];
+const POOL_W2 = [
+  { kind: 'flower', w: 2 }, { kind: 'star', w: 2 }, { kind: 'car_key', w: 2 },
+  { kind: 'spring', w: 2 }, { kind: 'magnet', w: 2 }, { kind: 'hourglass', w: 2 },
+  { kind: 'shield', w: 1 }, { kind: 'ninja', w: 2 }, { kind: 'fart_box', w: 1 }, { kind: 'hammer', w: 2 },
+];
+
+// Two worlds of five levels each. Per-level layout profiles make each mission feel distinct.
 export const LEVELS = [
-  { id: 1, world: 1, num: 1, theme: 'bamboo', seed: 7, targets: seq(1, 5), range: [1, 5], zero: false, time: 120, foes: ['oni'],
-    segs: ['flat', 'blocks', 'gap', 'enemy', 'pipe'], challenge: ['trace', 'count', 'missing'],
+  { id: 1, world: 1, num: 1, theme: 'bamboo', seed: 7, layoutId: 'meadow', targets: seq(1, 5), range: [1, 5], zero: false, time: 180, foes: ['oni'],
+    segs: ['flat', 'blocks', 'gap', 'enemy', 'pipe'], segWeights: { flat: 3, blocks: 2, gap: 1, enemy: 1, pipe: 1 },
+    blockPattern: 'wide', coinDensity: 0.9, challenge: ['trace', 'count', 'missing'],
+    blockKinds: ['count', 'missing', 'bigger'],
+    powerPool: [{ kind: 'flower', w: 4 }, { kind: 'spring', w: 1 }],
     name: { en: 'Bamboo Grove', es: 'Bosque de Bambú' } },
-  { id: 2, world: 1, num: 2, theme: 'village', seed: 21, targets: seq(6, 10), range: [6, 10], zero: false, time: 130, foes: ['oni', 'kappa'],
-    segs: ['flat', 'enemy', 'blocks', 'gap', 'stairs', 'pipe'], challenge: ['count', 'trace', 'missing'],
+  { id: 2, world: 1, num: 2, theme: 'village', seed: 21, layoutId: 'lanes', targets: seq(6, 10), range: [6, 10], zero: false, time: 190, foes: ['oni', 'kappa'],
+    segs: ['flat', 'enemy', 'blocks', 'gap', 'stairs', 'pipe'], segWeights: { flat: 2, enemy: 3, blocks: 2, gap: 2, stairs: 2, pipe: 1 },
+    blockPattern: 'alt', coinDensity: 1.1, challenge: ['count', 'trace', 'missing'],
+    powerPool: POOL_BASIC,
     name: { en: 'Pagoda Village', es: 'Aldea de las Pagodas' } },
-  { id: 3, world: 1, num: 3, theme: 'fuji', seed: 33, targets: seq(1, 10), range: [1, 10], zero: true, time: 170, foes: ['oni', 'kappa', 'bat'],
-    segs: ['platforms', 'flat', 'blocks', 'gap', 'enemy', 'stairs', 'pipe'], challenge: ['missing', 'trace', 'count', 'bigger'],
+  { id: 3, world: 1, num: 3, theme: 'fuji', seed: 33, layoutId: 'heights', targets: seq(1, 10), range: [1, 10], zero: true, time: 230, foes: ['oni', 'kappa', 'bat'],
+    segs: ['platforms', 'flat', 'blocks', 'gap', 'enemy', 'stairs', 'pipe', 'coin_run'], segWeights: { platforms: 4, gap: 2, blocks: 2, flat: 1, enemy: 2, stairs: 2, pipe: 1, coin_run: 2 },
+    blockPattern: 'dense', coinDensity: 1.25, challenge: ['missing', 'trace', 'count', 'bigger'],
+    blockKinds: ['count', 'missing', 'add', 'sub', 'bigger', 'after'],
+    powerPool: POOL_W1_LATE,
     name: { en: 'Mount Fuji', es: 'Monte Fuji' } },
-  { id: 4, world: 1, num: 4, theme: 'sakura', seed: 45, targets: seq(11, 15), range: [11, 15], zero: false, time: 140, foes: ['kappa', 'bat', 'spike'],
-    segs: ['flat', 'blocks', 'pipe', 'gap', 'enemy', 'platforms', 'stairs'], challenge: ['trace', 'missing', 'count', 'after'],
+  { id: 4, world: 1, num: 4, theme: 'sakura', seed: 45, layoutId: 'pipes', targets: seq(11, 15), range: [11, 15], zero: false, time: 200, foes: ['kappa', 'bat', 'spike'],
+    segs: ['flat', 'blocks', 'pipe', 'gap', 'enemy', 'platforms', 'stairs', 'tower'], segWeights: { pipe: 4, blocks: 2, gap: 2, flat: 1, enemy: 2, platforms: 2, stairs: 1, tower: 2 },
+    blockPattern: 'pipe', coinDensity: 1.0, challenge: ['trace', 'missing', 'count', 'after'],
+    blockKinds: ['missing', 'after', 'before', 'add', 'sub', 'count'],
+    powerPool: POOL_W1_LATE,
     name: { en: 'Sakura Night', es: 'Noche de Sakura' } },
-  { id: 5, world: 1, num: 5, theme: 'dojo', seed: 58, targets: seq(6, 15), range: [1, 15], zero: true, time: 180, foes: ['oni', 'kappa', 'bat', 'spike'], boss: 'chicken',
-    segs: ['flat', 'platforms', 'enemy', 'blocks', 'gap', 'stairs', 'pipe'], challenge: ['trace', 'count', 'missing', 'bigger', 'before'],
+  { id: 5, world: 1, num: 5, theme: 'dojo', seed: 58, layoutId: 'arena', targets: seq(6, 15), range: [1, 15], zero: true, time: 240, foes: ['oni', 'kappa', 'bat', 'spike'], boss: 'chicken',
+    segs: ['flat', 'platforms', 'enemy', 'blocks', 'gap', 'stairs', 'pipe', 'coin_run'], segWeights: { enemy: 4, platforms: 3, gap: 2, blocks: 2, flat: 1, stairs: 2, pipe: 1, coin_run: 1 },
+    blockPattern: 'boss_route', coinDensity: 1.15, challenge: ['trace', 'count', 'missing', 'bigger', 'before', 'add', 'sub'],
+    blockKinds: ['count', 'missing', 'add', 'sub', 'bigger', 'before', 'after'],
+    powerPool: POOL_W1_LATE,
     name: { en: 'Ninja Castle', es: 'Castillo Ninja' } },
-  // ---- World 2: the Lava Realm (numbers 16 to 50, harder patterns) ----
-  { id: 6, world: 2, num: 1, theme: 'ember', seed: 67, targets: seq(16, 20), range: [16, 20], zero: false, time: 140, foes: ['ember', 'slime'], blockKinds: BLOCK_KINDS_W2,
-    segs: ['flat', 'blocks', 'gap', 'enemy', 'pipe'], challenge: ['trace', 'missing', 'multi', 'after'],
+  { id: 6, world: 2, num: 1, theme: 'ember', seed: 67, layoutId: 'cave', targets: seq(16, 20), range: [16, 20], zero: false, time: 200, foes: ['ember', 'slime'], blockKinds: BLOCK_KINDS_W2,
+    segs: ['flat', 'blocks', 'gap', 'enemy', 'pipe'], segWeights: { flat: 2, blocks: 3, gap: 3, enemy: 2, pipe: 2 },
+    blockPattern: 'ember', coinDensity: 1.0, challenge: ['trace', 'missing', 'multi', 'after', 'add'],
+    powerPool: POOL_W2,
     name: { en: 'Ember Cave', es: 'Cueva de Brasas' } },
-  { id: 7, world: 2, num: 2, theme: 'magma', seed: 79, targets: seq(21, 25), range: [16, 30], zero: false, time: 150, foes: ['ember', 'slime', 'skull'], blockKinds: BLOCK_KINDS_W2,
-    segs: ['flat', 'enemy', 'platforms', 'blocks', 'gap', 'stairs'], challenge: ['trace', 'multi', 'between', 'order'],
+  { id: 7, world: 2, num: 2, theme: 'magma', seed: 79, layoutId: 'bridge', targets: seq(21, 25), range: [16, 30], zero: false, time: 210, foes: ['ember', 'slime', 'skull'], blockKinds: BLOCK_KINDS_W2,
+    segs: ['flat', 'enemy', 'platforms', 'blocks', 'gap', 'stairs'], segWeights: { platforms: 4, gap: 4, flat: 1, enemy: 3, blocks: 2, stairs: 2 },
+    blockPattern: 'bridge', coinDensity: 0.85, challenge: ['trace', 'multi', 'between', 'order', 'sub'],
+    powerPool: POOL_W2,
     name: { en: 'Magma Bridge', es: 'Puente de Magma' } },
-  { id: 8, world: 2, num: 3, theme: 'obsidian', seed: 83, targets: [10, 20, 30, 40, 50], range: [10, 50], step: 10, zero: false, time: 150, foes: ['slime', 'skull', 'podo'], blockKinds: BLOCK_KINDS_W2,
-    segs: ['platforms', 'flat', 'blocks', 'gap', 'enemy', 'pipe'], challenge: ['trace', 'multi', 'between', 'order'],
+  { id: 8, world: 2, num: 3, theme: 'obsidian', seed: 83, layoutId: 'tens', targets: [10, 20, 30, 40, 50], range: [10, 50], step: 10, zero: false, time: 210, foes: ['slime', 'skull', 'podo'], blockKinds: BLOCK_KINDS_W2,
+    segs: ['platforms', 'flat', 'blocks', 'gap', 'enemy', 'pipe', 'coin_run'], segWeights: { flat: 3, platforms: 2, blocks: 2, gap: 2, enemy: 2, pipe: 2, coin_run: 3 },
+    blockPattern: 'step', coinDensity: 1.3, challenge: ['trace', 'multi', 'between', 'order', 'sum3'],
+    powerPool: POOL_W2,
     name: { en: 'Tens Forest', es: 'Bosque de las Decenas' } },
-  { id: 9, world: 2, num: 4, theme: 'volcano', seed: 97, targets: seq(26, 35), range: [20, 40], zero: false, time: 190, foes: ['ember', 'skull', 'podo', 'slime'], blockKinds: BLOCK_KINDS_W2,
-    segs: ['flat', 'platforms', 'blocks', 'gap', 'enemy', 'stairs', 'pipe'], challenge: ['trace', 'multi', 'order', 'between', 'missing'],
+  { id: 9, world: 2, num: 4, theme: 'volcano', seed: 97, layoutId: 'core', targets: seq(26, 35), range: [20, 40], zero: false, time: 250, foes: ['ember', 'skull', 'podo', 'slime'], blockKinds: BLOCK_KINDS_W2,
+    segs: ['flat', 'platforms', 'blocks', 'gap', 'enemy', 'stairs', 'pipe', 'tower'], segWeights: { gap: 4, enemy: 3, platforms: 3, tower: 3, blocks: 2, flat: 1, stairs: 2, pipe: 2 },
+    blockPattern: 'volcano', coinDensity: 1.1, challenge: ['trace', 'multi', 'order', 'between', 'missing', 'add', 'sub'],
+    powerPool: POOL_W2,
     name: { en: 'Volcano Core', es: 'Corazón del Volcán' } },
-  { id: 10, world: 2, num: 5, theme: 'inferno', seed: 113, targets: seq(41, 50), range: [16, 50], zero: false, time: 200, foes: ['ember', 'slime', 'skull', 'podo'], blockKinds: BLOCK_KINDS_W2, boss: 'fried',
-    segs: ['flat', 'platforms', 'enemy', 'blocks', 'gap', 'stairs', 'pipe'], challenge: ['trace', 'multi', 'between', 'order', 'bigger'],
+  { id: 10, world: 2, num: 5, theme: 'inferno', seed: 113, layoutId: 'castle', targets: seq(41, 50), range: [16, 50], zero: false, time: 260, foes: ['ember', 'slime', 'skull', 'podo'], blockKinds: BLOCK_KINDS_W2, boss: 'fried',
+    segs: ['flat', 'platforms', 'enemy', 'blocks', 'gap', 'stairs', 'pipe', 'coin_run'], segWeights: { enemy: 4, gap: 3, platforms: 3, blocks: 2, flat: 1, stairs: 2, pipe: 2, coin_run: 2 },
+    blockPattern: 'inferno', coinDensity: 1.2, challenge: ['trace', 'multi', 'between', 'order', 'bigger', 'sum3', 'add'],
+    powerPool: POOL_W2,
     name: { en: 'Demon Castle', es: 'Castillo Demonio' } },
 ];
 export const LEVELS_PER_WORLD = 5;
 export const worldLevels = w => LEVELS.filter(l => l.world === w);
 
 const PITS = new Set(['gap', 'platforms']);
-// flying enemies bob in the air; NOSTOMP ones hurt when jumped on (spiky or fiery)
 export const FLY = new Set(['bat', 'skull']);
 export const NOSTOMP = new Set(['spike', 'podo']);
 const FOE = {
@@ -51,8 +84,36 @@ const FOE = {
   ember: { w: 12, h: 14, vx: 0.5 }, slime: { w: 13, h: 12, vx: 0.4 }, skull: { w: 14, h: 12, vx: 0.65 }, podo: { w: 11, h: 13, vx: 0 },
 };
 
-// The boss arena: one screen wide (20 tiles; wider on wide screens so it still fills the whole display),
-// flat ground, two small platforms to hop on. Extra width is shared evenly by both sides of the platforms.
+function weightedSegOrder(rnd, spec, nSeg) {
+  const weights = spec.segWeights;
+  const bag = [];
+  if (weights) {
+    for (const s of spec.segs) for (let i = 0; i < (weights[s] || 1); i++) bag.push(s);
+    const order = [];
+    const pool = bag.slice();
+    while (order.length < nSeg && pool.length) {
+      const i = Math.floor(rnd() * pool.length);
+      order.push(pool[i]);
+      pool.splice(i, 1);
+    }
+    while (order.length < nSeg) order.push(spec.segs[Math.floor(rnd() * spec.segs.length)]);
+    return order;
+  }
+  const order = [];
+  while (order.length < nSeg) order.push(...shuffle(rnd, spec.segs));
+  order.length = nSeg;
+  return order;
+}
+
+function blockPat(spec) {
+  const p = spec.blockPattern || 'wide';
+  if (p === 'alt') return [T.BRICK, T.QBLOCK, T.BRICK, T.BRICK, T.QBLOCK];
+  if (p === 'dense') return [T.QBLOCK, T.BRICK, T.QBLOCK, T.BRICK, T.QBLOCK];
+  if (p === 'pipe') return [T.BRICK, T.BRICK, T.QBLOCK, T.BRICK, T.QBLOCK];
+  if (p === 'step' || p === 'bridge') return [T.QBLOCK, T.QBLOCK, T.BRICK, T.QBLOCK, T.BRICK];
+  return [T.BRICK, T.QBLOCK, T.BRICK, T.QBLOCK, T.BRICK];
+}
+
 export const ARENA_COLS = 20;
 export function buildBossArena(cols = ARENA_COLS) {
   cols = Math.max(ARENA_COLS, cols);
@@ -62,48 +123,51 @@ export function buildBossArena(cols = ARENA_COLS) {
   return { cols, grid, bubbles: [], qblocks: [], enemies: [], coins: [], checkpoints: [], flagX: cols * TILE + 400, castleX: cols * TILE + 400 };
 }
 
-// `runSeed` varies only the wrong-answer decoys and which side the right number is on; the layout stays fixed per level
+export function pickFromPool(pool, rnd) {
+  let tot = 0; for (const e of pool) tot += e.w;
+  let r = rnd() * tot;
+  for (const e of pool) { r -= e.w; if (r <= 0) return e.kind; }
+  return pool[0].kind;
+}
+
 export function buildLevel(spec, runSeed = spec.seed) {
   const rnd = mulberry32(spec.seed);
   const rnd2 = mulberry32((runSeed * 2654435761 + 12345) >>> 0);
   const nSeg = spec.targets.length;
-  const maxCols = 48 + nSeg * 20;
+  const maxCols = 48 + nSeg * 22;
   const grid = Array.from({ length: ROWS }, () => new Uint8Array(maxCols));
   const bubbles = [], qblocks = [], enemies = [], coins = [], checkpoints = [];
   const Y = GROUND * TILE;
+  const cdens = spec.coinDensity ?? 1;
   const set = (x, y, t) => { if (x >= 0 && x < maxCols && y >= 0 && y < ROWS) grid[y][x] = t; };
   const ground = (x0, x1) => { for (let x = x0; x < x1; x++) { set(x, GROUND, T.GRASS); for (let y = GROUND + 1; y < ROWS; y++) set(x, y, T.DIRT); } };
   const decoyFor = n => {
     const pool = [];
     for (let v = spec.range[0]; v <= spec.range[1]; v += spec.step || 1) if (v !== n) pool.push(v);
-    rnd(); // keep the layout sequence identical to before
+    rnd();
     return pool[Math.floor(rnd2() * pool.length)];
   };
-  // routeA / routeB: that spot is on the jump path you are forced to take (over a hole, onto a pipe...).
-  // A wrong number is never left there: it floats higher, out of the jump arc, so you can always avoid it.
   const pair = (n, a, b, routeA = false, routeB = false) => {
-    rnd(); // keep the layout sequence identical to before
+    rnd();
     const flip = rnd2() < 0.5;
     const pa = flip ? b : a, pb = flip ? a : b, decoyOnRoute = flip ? routeA : routeB;
     bubbles.push({ n, x: pa[0], y: pa[1], decoy: false }, { n: decoyFor(n), x: pb[0], y: pb[1] - (decoyOnRoute ? 42 : 0), decoy: true });
   };
-  const coinRow = (x, y, k) => { for (let i = 0; i < k; i++) coins.push({ x: x + i * 14, y, got: false }); };
+  const coinRow = (x, y, k) => { const n = Math.max(1, Math.round(k * cdens)); for (let i = 0; i < n; i++) coins.push({ x: x + i * 14, y, got: false }); };
   const foe = (type, x, minX, maxX) => {
     const B = FOE[type], y = FLY.has(type) ? Y - 58 : type === 'podo' ? Y + 30 : Y - B.h;
     enemies.push({ type, x, y, baseY: y, w: B.w, h: B.h, vx: B.vx, vy: 0, minX, maxX, alive: true, sq: 0, t: 0, air: false });
   };
-  const groundFoes = spec.foes.filter(f => f !== 'podo'), hasPodo = spec.foes.includes('podo'); // fire bubbles only live in the lava pits
+  const groundFoes = spec.foes.filter(f => f !== 'podo'), hasPodo = spec.foes.includes('podo');
   const flyFoe = spec.foes.find(f => FLY.has(f)) || 'bat';
   const pickFoe = () => groundFoes[Math.floor(rnd() * groundFoes.length)];
 
-  // segment order: shuffled cycles of the level's segment list (a '? blocks' stretch is always included)
-  const order = [];
-  while (order.length < nSeg) order.push(...shuffle(rnd, spec.segs));
-  order.length = nSeg;
+  const order = weightedSegOrder(rnd, spec, nSeg);
   if (!order.includes('blocks') && nSeg > 1) order[1 + Math.floor(rnd() * (nSeg - 1))] = 'blocks';
 
   ground(0, 14);
   let c = 14, prev = 'start';
+  const pat = blockPat(spec);
   for (let i = 0; i < nSeg; i++) {
     const n = spec.targets[i];
     let type = order[i];
@@ -122,13 +186,12 @@ export function buildLevel(spec, runSeed = spec.seed) {
       }
       case 'blocks': {
         ground(c, c + 14);
-        const pat = [T.BRICK, T.QBLOCK, T.BRICK, T.QBLOCK, T.BRICK];
         pat.forEach((t, k) => { set(c + 4 + k, 10, t); if (t === T.QBLOCK) qblocks.push({ tx: c + 4 + k, ty: 10 }); });
         pair(n, [(c + 2) * TILE + 8, Y - 30], [(c + 11) * TILE + 8, Y - 30]);
         c += 14; break;
       }
       case 'gap': {
-        const w = 2 + (rnd() < 0.5 ? 0 : 1);
+        const w = spec.layoutId === 'bridge' ? 3 + (rnd() < 0.4 ? 1 : 0) : 2 + (rnd() < 0.5 ? 0 : 1);
         ground(c, c + 3);
         ground(c + 3 + w, c + 3 + w + 5);
         pair(n, [(c + 3) * TILE + (w * TILE) / 2, Y - 46], [(c + 3 + w + 3) * TILE + 8, Y - 30], true, false);
@@ -138,16 +201,19 @@ export function buildLevel(spec, runSeed = spec.seed) {
       }
       case 'platforms': {
         ground(c, c + 3);
-        for (let k = 0; k < 3; k++) { set(c + 4 + k, 12, T.PLAT); set(c + 8 + k, 12, T.PLAT); }
+        const platH = spec.layoutId === 'heights' ? 11 : 12;
+        for (let k = 0; k < 3; k++) { set(c + 4 + k, platH, T.PLAT); set(c + 8 + k, platH, T.PLAT); }
+        for (const px of [6, 10]) { set(c + px, GROUND, T.GRASS); set(c + px, GROUND + 1, T.DIRT); }
         ground(c + 12, c + 17);
-        pair(n, [(c + 5) * TILE + 8, 12 * TILE - 30], [(c + 9) * TILE + 8, 12 * TILE - 46], false, true);
+        pair(n, [(c + 5) * TILE + 8, platH * TILE - 30], [(c + 9) * TILE + 8, platH * TILE - 46], false, true);
         if (hasPodo && rnd() < 0.7) foe('podo', (c + 7) * TILE + 3, 0, 99999);
         c += 17; break;
       }
       case 'pipe': {
         ground(c, c + 13);
-        for (let k = 0; k < 2; k++) { set(c + 5 + k, 12, T.PIPE); set(c + 5 + k, 13, T.PIPE); }
-        pair(n, [(c + 3) * TILE + 8, Y - 30], [(c + 6) * TILE, 12 * TILE - 34], false, true);
+        const pipeX = spec.blockPattern === 'pipe' ? 6 : 5;
+        for (let k = 0; k < 2; k++) { set(c + pipeX + k, 12, T.PIPE); set(c + pipeX + k, 13, T.PIPE); }
+        pair(n, [(c + 3) * TILE + 8, Y - 30], [(c + pipeX + 3) * TILE + 8, 12 * TILE - 34], false, true);
         c += 13; break;
       }
       case 'stairs': {
@@ -162,17 +228,32 @@ export function buildLevel(spec, runSeed = spec.seed) {
       }
       case 'enemy': {
         ground(c, c + 15);
-        const count = 1 + (spec.num >= 2 ? 1 : 0) + (spec.num >= 5 ? 1 : 0);
+        const count = 1 + (spec.num >= 2 ? 1 : 0) + (spec.num >= 4 ? 1 : 0);
         const slots = [[(c + 6) * TILE, (c + 4) * TILE, (c + 8) * TILE], [(c + 10) * TILE, (c + 9) * TILE, (c + 12) * TILE], [(c + 7) * TILE, (c + 3) * TILE, (c + 12) * TILE]];
         for (let k = 0; k < count; k++) { const t = k === 2 ? flyFoe : pickFoe(), [x, a, b] = slots[k]; foe(t, x, a, b); }
         pair(n, [(c + 2) * TILE + 8, Y - 30], [(c + 13) * TILE + 8, Y - 30]);
         c += 15; break;
       }
+      case 'coin_run': {
+        const len = 13;
+        ground(c, c + len);
+        for (let k = 0; k < 6; k++) coins.push({ x: (c + 3 + k * 2) * TILE, y: Y - 22 - (k % 2) * 10, got: false });
+        pair(n, [(c + 2) * TILE + 8, Y - 30], [(c + len - 2) * TILE + 8, Y - 44]);
+        if (rnd() < 0.45) foe(pickFoe(), (c + 7) * TILE, (c + 4) * TILE, (c + len - 4) * TILE);
+        c += len; break;
+      }
+      case 'tower': {
+        ground(c, c + 12);
+        for (let h = 0; h < 3; h++) { set(c + 6, 13 - h, T.BRICK); set(c + 7, 13 - h, T.BRICK); if (h === 1) { set(c + 6, 10, T.QBLOCK); qblocks.push({ tx: c + 6, ty: 10 }); } }
+        pair(n, [(c + 3) * TILE + 8, Y - 30], [(c + 9) * TILE + 8, 10 * TILE - 34], false, true);
+        coinRow((c + 9) * TILE, Y - 14, 4);
+        c += 12; break;
+      }
     }
     prev = type;
   }
   ground(c, c + 18);
-  if (enemies.length < 2) foe(groundFoes[0], (c + 3.5) * TILE, (c + 1) * TILE, (c + 6) * TILE);
+  while (enemies.length < 2) foe(groundFoes[enemies.length % groundFoes.length], (c + 3.5 + enemies.length) * TILE, (c + 1) * TILE, (c + 8) * TILE);
   const flagX = (c + 8) * TILE, castleX = (c + 12) * TILE, cols = c + 18;
   return { cols, grid: grid.map(r => r.slice(0, cols)), bubbles, qblocks, enemies, coins, checkpoints, flagX, castleX, spec };
 }

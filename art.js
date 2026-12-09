@@ -492,8 +492,246 @@ function makeShuriken(f) {
   px(c, '#e63946', 4, 4, 3, 3); px(c, '#241326', 5, 5, 1, 1);
   return outlined(cv);
 }
+function makeSpring() {
+  const cv = mk(14, 14), c = cv.getContext('2d');
+  px(c, '#868e96', 2, 4, 10, 2); px(c, '#adb5bd', 3, 6, 8, 1); px(c, '#868e96', 2, 7, 10, 2);
+  px(c, '#e63946', 4, 9, 6, 3); px(c, '#ff8fb1', 5, 10, 4, 1);
+  return outlined(cv);
+}
+function makeMagnet() {
+  const cv = mk(14, 14), c = cv.getContext('2d');
+  px(c, '#e03131', 3, 3, 3, 6); px(c, '#e03131', 8, 3, 3, 6); px(c, '#ffd43b', 4, 9, 6, 3);
+  px(c, '#241326', 3, 2, 8, 1);
+  return outlined(cv);
+}
+function makeHourglass() {
+  const cv = mk(12, 14), c = cv.getContext('2d');
+  px(c, '#fab005', 2, 2, 8, 2); px(c, '#fab005', 2, 10, 8, 2); px(c, '#ffe066', 4, 4, 4, 2); px(c, '#e8590c', 5, 6, 2, 4);
+  return outlined(cv);
+}
+function makeShield() {
+  const cv = mk(14, 16), c = cv.getContext('2d');
+  px(c, '#4dabf7', 4, 2, 6, 10); px(c, '#74c0fc', 5, 3, 4, 8); px(c, '#1c7ed6', 5, 11, 4, 3); px(c, '#fff', 6, 5, 2, 4);
+  return outlined(cv);
+}
+function makeCarKey() {
+  const cv = mk(14, 14), c = cv.getContext('2d');
+  px(c, '#ffd43b', 2, 5, 8, 3); px(c, '#fab005', 9, 4, 3, 5); px(c, '#868e96', 9, 8, 2, 4); px(c, '#495057', 3, 6, 2, 1);
+  return outlined(cv);
+}
+function makeFartBox() {
+  const cv = mk(14, 14), c = cv.getContext('2d');
+  px(c, '#82c91e', 2, 4, 10, 8); px(c, '#74b816', 3, 5, 8, 6); px(c, '#241326', 4, 6, 6, 1);
+  px(c, '#a9e34b', 10, 2, 3, 3); px(c, '#69db7c', 11, 1, 2, 2);
+  return outlined(cv);
+}
+function makeNinjaBuddy() {
+  const cv = mk(14, 14), c = cv.getContext('2d');
+  px(c, '#ff9bb0', 4, 3, 6, 6); px(c, '#241326', 5, 4, 4, 2); px(c, '#e63946', 3, 9, 8, 3);
+  px(c, '#e8eefc', 1, 6, 2, 4); px(c, '#e8eefc', 11, 6, 2, 4);
+  return outlined(cv);
+}
+function makeHammer() {
+  const cv = mk(14, 16), c = cv.getContext('2d');
+  px(c, '#868e96', 6, 3, 2, 10); px(c, '#adb5bd', 7, 4, 1, 8);
+  px(c, '#495057', 3, 2, 8, 3); px(c, '#868e96', 2, 1, 10, 2); px(c, '#ced4da', 4, 2, 6, 1);
+  px(c, '#fab005', 1, 12, 3, 2);
+  return outlined(cv);
+}
+function makeCar() {
+  const cv = mk(22, 14), c = cv.getContext('2d');
+  px(c, '#e03131', 2, 5, 18, 6); px(c, '#ff6b6b', 4, 3, 10, 3); px(c, '#241326', 4, 9, 4, 3); px(c, '#241326', 14, 9, 4, 3);
+  px(c, '#fff', 6, 4, 6, 2); px(c, '#ffd43b', 3, 6, 2, 2);
+  return outlined(cv);
+}
+
 export function makeItems() {
-  return { flower: makeFlower(), star: makeStar(), shuriken: [makeShuriken(0), makeShuriken(1)], basket: makeBasket() };
+  return {
+    flower: makeFlower(), star: makeStar(), shuriken: [makeShuriken(0), makeShuriken(1)], basket: makeBasket(),
+    spring: makeSpring(), magnet: makeMagnet(), hourglass: makeHourglass(), shield: makeShield(),
+    car_key: makeCarKey(), fart_box: makeFartBox(), ninja: makeNinjaBuddy(), hammer: makeHammer(), car: makeCar(),
+  };
+}
+
+// ---------- Pip on-screen power-up look (cached bits + layered compositing) ----------
+export const POWER_WARN_TICKS = 120; // ~2 s at 60 Hz — blink cosmetic FX before timed powers end
+export function powerFxVisible(ticks) {
+  if (ticks == null || ticks <= 0) return true;
+  if (ticks > POWER_WARN_TICKS) return true;
+  return Math.floor(ticks / 6) % 2 === 1;
+}
+
+const _tintCv = mk(24, 26);
+let _tintG = _tintCv.getContext('2d');
+export function tintSprite(src, hue) {
+  if (_tintCv.width !== src.width || _tintCv.height !== src.height) { _tintCv.width = src.width; _tintCv.height = src.height; _tintG = _tintCv.getContext('2d'); }
+  _tintG.clearRect(0, 0, src.width, src.height); _tintG.globalCompositeOperation = 'source-over'; _tintG.drawImage(src, 0, 0);
+  _tintG.globalCompositeOperation = 'source-atop'; _tintG.fillStyle = `hsla(${hue},100%,58%,.52)`; _tintG.fillRect(0, 0, src.width, src.height);
+  _tintG.globalCompositeOperation = 'source-over';
+  return _tintCv;
+}
+
+const springShoe = [null, null];
+function getSpringShoe(stretch) {
+  const k = stretch ? 1 : 0;
+  if (springShoe[k]) return springShoe[k];
+  const cv = mk(8, 10), c = cv.getContext('2d');
+  px(c, '#868e96', 1, stretch ? 2 : 4, 6, 1); px(c, '#adb5bd', 2, stretch ? 3 : 5, 4, 1);
+  px(c, '#ced4da', 1, stretch ? 4 : 6, 2, 1); px(c, '#ced4da', 5, stretch ? 4 : 6, 2, 1);
+  px(c, '#e63946', 2, stretch ? 6 : 7, 4, 2); px(c, '#ff8fb1', 3, stretch ? 7 : 8, 2, 1);
+  if (stretch) { px(c, '#868e96', 2, 1, 4, 2); px(c, '#adb5bd', 3, 0, 2, 1); }
+  springShoe[k] = outlined(cv);
+  return springShoe[k];
+}
+
+function flipImg(ctx, img, x, y, flip) {
+  if (!flip) { ctx.drawImage(img, x, y); return; }
+  ctx.save(); ctx.translate(x + img.width, y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0); ctx.restore();
+}
+
+function drawStarTrail(g, cx, y, t) {
+  for (let i = 0; i < 4; i++) {
+    const ph = t * 0.22 + i * 1.6, bx = cx - 6 - i * 5 + Math.sin(ph) * 2, by = y - 8 - i * 3 + Math.cos(ph * 1.1) * 2;
+    g.fillStyle = i % 2 ? '#fff6b0' : '#ffd23f';
+    g.fillRect(Math.round(bx), Math.round(by), 2, 2);
+    if (i === 0) { g.fillStyle = '#fff'; g.fillRect(Math.round(bx + 1), Math.round(by), 1, 1); }
+  }
+}
+
+function drawFartTrail(g, cx, y, t, face) {
+  const bx = cx - face * 4;
+  for (let i = 0; i < 3; i++) {
+    const ph = t * 0.18 + i, ox = -face * (4 + i * 5) + Math.sin(ph) * 2, oy = 2 + i * 2 + Math.cos(ph * 0.9);
+    ell(g, i === 0 ? 'rgba(130,201,30,.55)' : 'rgba(105,219,124,.4)', bx + ox, y + oy, 3 - i, 2);
+  }
+}
+
+function drawMagnetAura(g, cx, y, t, face) {
+  const hx = cx - face * 7, hy = y - 12;
+  g.fillStyle = '#e03131'; g.fillRect(hx - 2, hy, 2, 5); g.fillRect(hx + 1, hy, 2, 5); g.fillStyle = '#ffd43b'; g.fillRect(hx - 1, hy + 5, 4, 2);
+  for (let i = 0; i < 3; i++) {
+    const a = t * 0.15 + i * 2.1, r = 10 + i * 3;
+    const sx = cx + Math.cos(a) * r * 0.35, sy = y - 10 + Math.sin(a) * r * 0.25;
+    g.fillStyle = i % 2 ? '#ffd43b' : '#fff3bf'; g.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+  }
+}
+
+function drawShieldBubble(g, cx, y, t) {
+  const wob = Math.sin(t * 0.11) * 0.5;
+  g.save(); g.strokeStyle = 'rgba(77,171,247,.55)'; g.fillStyle = 'rgba(116,192,252,.12)'; g.lineWidth = 1;
+  g.beginPath(); g.ellipse(cx, y - 10 + wob, 13, 15, 0, 0, 6.3); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(cx - 4, y - 14, 3, 5, -0.4, 0, 6.3); g.stroke();
+  g.restore();
+}
+
+function drawFlowerWear(g, art, cx, y, face) {
+  const im = art.items.flower;
+  flipImg(g, im, Math.round(cx + face * 2 - im.width / 2), y - im.height + 2, face < 0);
+}
+
+function drawHardHat(g, cx, y, face) {
+  const hx = cx + face;
+  g.fillStyle = '#fab005'; g.fillRect(hx - 5, y - 21, 10, 2); g.fillRect(hx - 4, y - 23, 8, 2);
+  g.fillStyle = '#ffe066'; g.fillRect(hx - 3, y - 22, 3, 1);
+  g.fillStyle = '#241326'; g.fillRect(hx - 6, y - 19, 12, 1);
+}
+
+function drawCheekPuffs(g, cx, y, face) {
+  const cy = y - 10;
+  g.fillStyle = '#ff7aa6'; g.fillRect(cx - face * 7 - 2, cy, 3, 2); g.fillRect(cx + face * 5 - 1, cy, 3, 2);
+  g.fillStyle = '#ffb8cc'; g.fillRect(cx - face * 7 - 1, cy + 1, 2, 1); g.fillRect(cx + face * 5, cy + 1, 2, 1);
+}
+
+function drawHourglassFlash(g, cx, y, flash) {
+  if (flash <= 0) return;
+  const a = Math.min(1, flash / 30) * 0.45;
+  g.save(); g.globalAlpha = a; g.fillStyle = '#ffe066';
+  g.fillRect(cx - 14, y - 24, 28, 26); g.globalAlpha = a * 0.65; g.fillStyle = '#fab005';
+  g.fillRect(cx - 6, y - 18, 12, 14); g.restore();
+}
+
+/** Draw Pip with active power-up cosmetics. World coords, y = sprite foot line. */
+export function drawPipComposite(g, art, frame, o) {
+  const { cx, y, face, t, onGround, vy, star, flower, springT, magnetT, shield, ninjaT, carT, carLights,
+    fartT, hammerT, hammerSwing, hourglassFlash } = o;
+  const flip = face < 0;
+  const starOn = star > 0 && powerFxVisible(star);
+  const springOn = springT > 0 && powerFxVisible(springT);
+  const magOn = magnetT > 0 && powerFxVisible(magnetT);
+  const fartOn = fartT > 0 && powerFxVisible(fartT);
+  const hammerOn = hammerT > 0 && powerFxVisible(hammerT);
+  const carOn = carT > 0 && powerFxVisible(carT);
+  const ninjaOn = ninjaT > 0 && powerFxVisible(ninjaT);
+
+  if (starOn) drawStarTrail(g, cx, y, t);
+  if (fartOn && (!onGround || vy < 0)) drawFartTrail(g, cx, y, t, face);
+  drawHourglassFlash(g, cx, y, hourglassFlash || 0);
+  if (magOn) drawMagnetAura(g, cx, y, t, face);
+  if (shield && powerFxVisible(null)) drawShieldBubble(g, cx, y, t);
+
+  const buddyDx = Math.round(Math.sin(t * 0.09) * 2) - face * (9 + Math.round(Math.cos(t * 0.07) * 2));
+  const buddyY = y - 16 + Math.round(Math.sin(t * 0.13 + 1) * 1.5);
+  if (ninjaOn && buddyDx * face > 0) {
+    const nb = art.items.ninja;
+    flipImg(g, nb, Math.round(cx + buddyDx - nb.width / 2), buddyY, flip);
+  }
+
+  let body = frame;
+  if (starOn) {
+    const hue = (40 + (t * 9) % 280);
+    body = tintSprite(frame, hue);
+  }
+
+  if (carOn) {
+    const car = art.items.car;
+    flipImg(g, car, Math.round(cx - car.width / 2), y + 4, flip);
+    g.save();
+    if (flip) { g.translate(cx, y); g.scale(-1, 1); g.translate(-cx, -y); }
+    const sc = 0.78, pw = body.width * sc, ph = body.height * sc;
+    g.drawImage(body, Math.round(cx - pw / 2), Math.round(y - ph + 5), pw, ph);
+    g.restore();
+    if (carLights) {
+      const lx = Math.round(cx + (face > 0 ? 10 : -14)), ly = y + 8;
+      g.fillStyle = 'rgba(255,246,176,.75)'; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + face * 34, ly - 10); g.lineTo(lx + face * 34, ly + 10); g.closePath(); g.fill();
+    }
+  } else {
+    g.save();
+    const fartTilt = fartOn && !onGround ? face * -0.11 : 0;
+    if (fartTilt) { g.translate(cx, y); g.rotate(fartTilt); g.translate(-cx, -y); }
+    flipImg(g, body, Math.round(cx - frame.width / 2), y - frame.height + 1, flip);
+    if (fartOn && !onGround) drawCheekPuffs(g, cx, y, face);
+    g.restore();
+  }
+
+  if (springOn) {
+    const stretch = !onGround && vy < -0.5;
+    const sh = getSpringShoe(stretch);
+    const lx = cx - 4, rx = cx + 2, fy = y;
+    flipImg(g, sh, Math.round(flip ? rx : lx), fy - 3, flip);
+    flipImg(g, sh, Math.round(flip ? lx : rx), fy - 3, flip);
+  }
+
+  if (flower) {
+    drawFlowerWear(g, art, cx, y, face);
+    const sh = art.items.shuriken[Math.floor(t / 3) % 2];
+    const sx = cx + face * 8, sy = y - 14;
+    g.save(); if (flip) { g.translate(sx + sh.width, sy); g.scale(-1, 1); g.drawImage(sh, 0, 0); } else g.drawImage(sh, Math.round(sx - sh.width / 2), sy);
+    g.restore();
+  }
+
+  if (hammerOn) {
+    drawHardHat(g, cx, y, face);
+    const hm = art.items.hammer;
+    const swing = hammerSwing > 0 ? Math.sin((18 - hammerSwing) / 18 * Math.PI) * 0.85 : 0;
+    const hx = cx + face * 6, hy = y - 12;
+    g.save(); g.translate(hx, hy); if (flip) g.scale(-1, 1); g.rotate(face * (0.5 + swing));
+    g.drawImage(hm, -hm.width + 2, -hm.height + 4); g.restore();
+  }
+
+  if (ninjaOn && buddyDx * face <= 0) {
+    const nb = art.items.ninja;
+    flipImg(g, nb, Math.round(cx + buddyDx - nb.width / 2), buddyY, flip);
+  }
 }
 
 // ---------- lava ----------
