@@ -2,7 +2,7 @@
 import { SafeAudioKit } from './kits/SafeAudioKit.js';
 import { STR, numWord, GAME_NAME } from './i18n.js';
 import { LEVELS, LEVELS_PER_WORLD, worldLevels, FLY, NOSTOMP, buildLevel, buildBossArena, buildSlide, pickFromPool, ARENA_COLS, TILE as TS, ROWS, GROUND, T } from './levels.js';
-import { makeArt, getTheme, PAL, drawStormBolt, drawDecor, drawGoal, drawCastle, drawCheckpoint, drawCoin, drawLava, drawSecretDoor, drawDotGroup, drawDotFace, drawPipComposite, drawItemFx, powerFxVisible, POWER_WARN_TICKS } from './art.js';
+import { makeArt, getTheme, PAL, drawStormBolt, drawDecor, drawGoal, drawCastle, drawCheckpoint, drawCoin, drawLava, drawSecretDoor, drawRainbowRibbon, drawDotGroup, drawDotFace, drawPipComposite, drawItemFx, powerFxVisible, POWER_WARN_TICKS } from './art.js';
 import { mulberry32, shuffle, genQuestion, BLOCK_KINDS, BLOCK_KINDS_W2, KINDS } from './quiz.js';
 import { validateChunks, CHUNKS } from './chunks.js';
 import { openParent } from './parent.js';
@@ -527,7 +527,7 @@ function startLevel(idx) {
     flower: false, star: 0, springT: 0, magnetT: 0, shield: false, ninjaT: 0, carT: 0, carLights: true, fartT: 0, hammerT: 0, hammerSwing: 0, hourglassFlash: 0, jetDir: 0,
     shotCool: 0, items: [], shots: [], eggs: 0, hearts: 3, boss: null, bossLost: false, lava: !!PAL[spec.theme].lava,
     player: { x: 2 * TS, y: GROUND * TS - 17, w: 11, h: 17, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0, sqx: 1, sqy: 1 },
-    rings: [], combo: 0, comboT: 0, chain: 0, stepT: 0, look: 0,
+    rings: [], combo: 0, comboT: 0, chain: 0, stepT: 0,
     bubbles: d.bubbles.map((b, i) => ({ ...b, id: i, taken: false, wob: 0 })),
     coinsList: d.coins.map(c => ({ ...c })), enemies: d.enemies.map(e => ({ ...e })),
     bumps: new Map(), parts: [], pops: [], checkX: 2 * TS, checkOn: new Set(), finish: null,
@@ -1184,7 +1184,10 @@ function tickLevel() {
   const wasGround = p.onGround, preVy = p.vy;
   p.y += p.vy; p.onGround = false;
   const c0 = Math.floor(p.x / TS), c1 = Math.floor((p.x + p.w - 0.01) / TS);
-  if (p.vy > 0) {
+  if (R.slide) {   // the rainbow slide has no tiles: the pig rides its curve (and sticks to it going downhill)
+    const sf = R.d.surf(p.x + p.w / 2);
+    if (p.vy >= 0 && p.y + p.h >= sf - (wasGround ? 7 : 0)) { p.y = sf - p.h; p.vy = 0; p.onGround = true; }
+  } else if (p.vy > 0) {
     const ty = Math.floor((p.y + p.h) / TS);
     for (let tx = c0; tx <= c1; tx++) if (solidAt(tx, ty)) {
       if (smashBrick(tx, ty)) continue;
@@ -1258,9 +1261,7 @@ function tickLevel() {
 // so the camera stays inside [EXW, cols*TS - LW - EXW] and the view never goes past either end of the level.
 const camRange = () => { const lo = EXW; return [lo, Math.max(lo, R.cols * TS - LW - EXW)]; };
 function camFollow() {
-  const p = R.player, [lo, hi] = camRange();
-  R.look += ((R.boss || R.slide ? 0 : clamp(p.vx, -MAXV, MAXV) * 14) - R.look) * 0.04;   // the camera leads a little in the direction of travel
-  const want = R.boss ? (lo + hi) / 2 : clamp(p.x - 120 + EXW + R.look, lo, hi);
+  const p = R.player, [lo, hi] = camRange(), want = R.boss ? (lo + hi) / 2 : clamp(p.x - 120 + EXW, lo, hi);
   R.cam += (want - R.cam) * 0.14;
   if (Math.abs(want - R.cam) < 0.3) R.cam = want;
 }
@@ -1316,7 +1317,7 @@ function startSlide() {
   R.d = sd; R.cols = sd.cols; R.grid = sd.grid.map(r => r.slice()); R.bubbles = []; R.coinsList = sd.coins.map(c => ({ ...c })); R.enemies = sd.enemies.map(e => ({ ...e, cd: 0 }));
   R.bridges = []; R.items = []; R.shots = []; R.bumps = new Map(); R.checkX = 2 * TS; R.checkOn = new Set(); R.parts = []; R.pops = [];
   R.fartT = 0; R.carT = 0; R.jetDir = 0;
-  const p = R.player; p.x = 2 * TS; p.y = GROUND * TS - p.h; p.vx = 0; p.vy = 0; p.onGround = true; p.face = 1; p.coyote = 0;
+  const p = R.player; p.x = 2 * TS; p.y = sd.surf(p.x + p.w / 2) - p.h; p.vx = 0; p.vy = 0; p.onGround = true; p.face = 1; p.coyote = 0;
   R.cam = EXW; R.invuln = 0; R.banner = 0; jumpBuf = 0; QZ = null;
   SFX.slideStart(); addShake(3.5); burstUI(UW / 2, 250, 40); popup(tr('slide_title'), 40, 90, '#ffd23f'); R.rings = [];
   hudEl.textContent = tr('slide_title');
@@ -1327,7 +1328,7 @@ function leaveSlide() {
   for (const k of SLIDE_KEEP) R[k] = pr[k];
   R.cam = pr.cam; R.slide = null; R.parent = null; R.parts = []; R.shots = []; R.pops = [];
   const p = R.player; Object.assign(p, pr.player, { vx: 0, vy: 0, onGround: true, coyote: 0 });
-  p.x = R.door.x + 2; p.y = GROUND * TS - p.h; R.invuln = 60; jumpBuf = 0;
+  p.x = R.door ? R.door.x + 2 : pr.player.x; p.y = GROUND * TS - p.h; R.invuln = 60; jumpBuf = 0;
   updateBridges(true);
   SFX.star(); SFX.bridgeOpen(); addShake(2.5); R.rings = []; burstUI(UW / 2, 250, 30); popup(tr('slide_done', { n: gained }), p.x - 60, p.y - 40, '#ffd23f');
   hudEl.textContent = `${tr('find')} ${R.spec.targets[R.next] ?? ''} · ${fmtTime(R.timeLeft)}`;
@@ -1737,7 +1738,7 @@ function drawLevel() {
   }
   if (!R.slide) drawCastle(wg, R.d.castleX - cam, GROUND * TS);
   for (const cx of R.d.checkpoints) drawCheckpoint(wg, cx - cam, GROUND * TS, R.checkOn.has(cx));
-  drawGoal(wg, R.d.flagX - cam, GROUND * TS, R.t);
+  drawGoal(wg, R.d.flagX - cam, R.slide ? Math.round(R.d.surf(R.d.flagX)) : GROUND * TS, R.t);
   for (const it of R.items) if (it.state === 'rise') drawItem(it, cam);
   for (let ty = 0; ty < rowsEnd; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const t = ty < ROWS ? R.grid[ty][tx] : (R.grid[ROWS - 1][tx] === T.DIRT ? T.DIRT : 0); if (!t) continue;
@@ -1754,6 +1755,7 @@ function drawLevel() {
     wg.globalAlpha = 0.14 + Math.sin(R.t * 0.1) * 0.04; for (let tx = b.x0; tx <= b.x1; tx++) if (tx >= tx0 && tx <= tx1) wg.drawImage(th.tile(T.BRIDGE, '', 0), tx * TS - cam, b.row * TS);
     wg.globalAlpha = 1;
   }
+  if (R.slide) drawRainbowRibbon(wg, -EXW, LW + EXW, cam, R.d.surf, R.t);
   if (R.door && !R.slide) drawSecretDoor(wg, R.door.x - cam, GROUND * TS, R.t, R.door.used);
   for (let i = 0; i < R.coinsList.length; i++) {
     const c = R.coinsList[i]; if (c.got) continue;
@@ -2455,6 +2457,12 @@ function runSelfTests() {
       const sd = buildSlide(spec, 5);
       ok(sd.enemies.length >= 3 && sd.enemies.every(e => e.type === 'dots' && e.n >= 1 && e.n <= 20 && e.w === Math.min(5, e.n) * 11), `L${spec.id}: slide dot groups`);
       ok(sd.enemies.every((e, i) => !i || e.x - sd.enemies[i - 1].x > 20 * TS), `L${spec.id}: slide groups are far apart`);
+      { // a rolling rainbow: not flat, flat under every group, no coin over a group, coins on the rainbow
+        let lo = 1e9, hi = -1e9, steep = 0; for (let x = 0; x < sd.cols * TS; x += 2) { const y = sd.surf(x); lo = Math.min(lo, y); hi = Math.max(hi, y); steep = Math.max(steep, Math.abs(sd.surf(x + 2) - y) / 2); }
+        ok(hi - lo > 20 && steep < 0.6, `L${spec.id}: the slide rolls gently (range ${hi - lo}, slope ${steep.toFixed(2)})`);
+        ok(sd.enemies.every(e => { const a = sd.surf(e.x), b = sd.surf(e.x + e.w); return Math.abs(a - b) < 0.5 && Math.abs(e.y + e.h - a) < 0.5; }), `L${spec.id}: the dots sit flat on the rainbow`);
+        ok(sd.coins.every(c => sd.enemies.every(e => c.x > e.x + e.w + 20 || c.x < e.x - 20) && Math.abs(c.y - (sd.surf(c.x) - 14)) < 1), `L${spec.id}: coins ride the rainbow, none over the dots`);
+      }
     }
     ok(worldLevels(1).concat(worldLevels(2)).every(l => !buildLevel(l, 5).secret && !buildLevel(l, 5).bridges.length), 'traps only in world 3');
     startLevel(LEVELS.findIndex(l => l.id === 12));
@@ -2475,6 +2483,8 @@ function runSelfTests() {
       const parentCols = R.cols, coins0 = R.coins; startSlide();
       bot = false;   // (the bot would answer the questions by itself)
       ok(R.slide && R.cols === 170 && R.enemies.length >= 3 && R.bridges.length === 0 && R.door.used, 'slide starts');
+      { const p = R.player, ys = new Set(); let off = 0; for (let i = 0; i < 200; i++) { update(); ys.add(Math.round(p.y)); if (!p.onGround || Math.abs(p.y + p.h - R.d.surf(p.x + p.w / 2)) > 1) off++; }
+        ok(off === 0 && ys.size > 3 && p.x > 200, 'the pig rides the rolling slide'); }
       const e = R.enemies[0]; R.coins = coins0 + 5;
       touchDots(e);
       ok(scene === 'quiz' && QZ && QZ.tag === 'dots' && QZ.limit === 1200 && QZ.q.kind === 'count' && QZ.q.answer === e.n && QZ.q.n === e.n && QZ.q.choices.includes(e.n) && QZ.q.choices.every(v => v >= 1 && v <= 20), 'touching dots asks how many (20 seconds)');

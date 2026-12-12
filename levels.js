@@ -350,20 +350,28 @@ export function buildLevel(spec, runSeed = spec.seed) {
   return { cols, grid: grid.map(r => r.slice(0, cols)), bubbles, qblocks, enemies, coins, checkpoints, flagX, castleX, spec, chunks: placed, bridges, secret };
 }
 
-// The secret rainbow slide: a long flat rainbow with evil groups of dots (Kumon style) that must be counted. Seeded like buildLevel.
+// The secret rainbow slide: a long rolling rainbow (gentle hills, flat under each group) with evil groups of dots (Kumon style) that
+// must be counted. There are no tiles: the pig rides the curve `surf(x)` (the y of the top of the rainbow). Seeded like buildLevel.
 export function buildSlide(spec, runSeed = 1) {
-  const rnd = mulberry32((runSeed * 2246822519 + spec.id * 977) >>> 0), cols = 170, Y = GROUND * TILE;
+  const rnd = mulberry32((runSeed * 2246822519 + spec.id * 977) >>> 0), cols = 170, B = GROUND * TILE - 40;
   const grid = Array.from({ length: ROWS }, () => new Uint8Array(cols));
-  for (let x = 0; x < cols; x++) grid[GROUND][x] = T.BRIDGE;
   const groups = 3 + (spec.num >= 3 ? 1 : 0) + (spec.num >= 5 ? 1 : 0), top = Math.min(20, 8 + 3 * spec.num);
-  const enemies = [], coins = [];
+  const enemies = [], coins = [], anchors = [{ x: 0, y: B }, { x: 6 * TILE, y: B }], place = [];
   for (let i = 0; i < groups; i++) {
     const t = groups === 1 ? 1 : i / (groups - 1), lo = 2 + Math.round(t * (top - 8)), hi = Math.min(top, lo + 5);
     const n = lo + Math.floor(rnd() * (hi - lo + 1)), per = Math.min(5, n), rows = Math.ceil(n / 5), w = per * 11, h = rows * 11;
-    const tx = 30 + i * 26 + Math.floor(rnd() * 4), x = tx * TILE;
-    enemies.push({ type: 'dots', n, x, y: Y - h, baseY: Y - h, w, h, vx: 0, vy: 0, minX: x, maxX: x, alive: true, nice: false, cd: 0, sq: 0, t: Math.floor(rnd() * 60), air: false });
-    for (let k = 0; k < 7; k++) { const a = (k / 6) * Math.PI; coins.push({ x: x + w / 2 + Math.cos(Math.PI - a) * (w / 2 + 20), y: Y - h - 12 - Math.sin(a) * 34, got: false }); }   // a coin arc to jump along
+    const tx = 30 + i * 26 + Math.floor(rnd() * 4), x = tx * TILE, cx = x + w / 2, yi = B + Math.round((rnd() * 2 - 1) * 16), ym = B + Math.round((rnd() * 2 - 1) * 24);
+    anchors.push({ x: cx - (w / 2 + 24), y: yi }, { x: cx + (w / 2 + 24), y: yi }, { x: cx + 13 * TILE, y: ym });   // flat under the group, then a hill or a dip on the way to the next
+    place.push({ n, w, h, x, yi, t: Math.floor(rnd() * 60) });
   }
-  for (let x = 8; x < cols - 14; x += 3) if (!enemies.some(e => Math.abs(x * TILE - e.x) < 120)) coins.push({ x: x * TILE, y: Y - 14, got: false });
-  return { cols, grid, bubbles: [], qblocks: [], enemies, coins, checkpoints: [], flagX: (cols - 10) * TILE, castleX: (cols - 6) * TILE, spec, chunks: [], bridges: [], secret: null };
+  anchors.push({ x: cols * TILE, y: B });
+  const surf = x => {   // the top of the rainbow at world x (cosine-eased between the anchors)
+    if (x <= anchors[0].x) return anchors[0].y;
+    for (let i = 1; i < anchors.length; i++) if (x <= anchors[i].x) { const a = anchors[i - 1], b = anchors[i], u = (x - a.x) / (b.x - a.x); return a.y + (b.y - a.y) * (1 - Math.cos(u * Math.PI)) / 2; }
+    return anchors[anchors.length - 1].y;
+  };
+  for (const g of place) enemies.push({ type: 'dots', n: g.n, x: g.x, y: g.yi - g.h, baseY: g.yi - g.h, w: g.w, h: g.h, vx: 0, vy: 0, minX: g.x, maxX: g.x, alive: true, nice: false, cd: 0, sq: 0, t: g.t, air: false });
+  // coins ride the rainbow between the groups (none over a group: nobody should feel they have to hop over the dots)
+  for (let x = 8; x < cols - 14; x += 3) if (!enemies.some(e => Math.abs(x * TILE + 4 - (e.x + e.w / 2)) < e.w / 2 + 56)) coins.push({ x: x * TILE, y: Math.round(surf(x * TILE)) - 14, got: false });
+  return { cols, grid, bubbles: [], qblocks: [], enemies, coins, checkpoints: [], flagX: (cols - 10) * TILE, castleX: (cols - 6) * TILE, spec, chunks: [], bridges: [], secret: null, surf };
 }

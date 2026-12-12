@@ -228,6 +228,16 @@ function paintBridge(c) {
   px(c, '#ffffff', 0, 1, 16, 1); px(c, 'rgba(255,255,255,.55)', 2, 2, 5, 1); px(c, 'rgba(255,255,255,.55)', 10, 6, 4, 1);
   px(c, '#7a5fd0', 0, 14, 16, 1);
 }
+// the secret slide's rainbow: a ribbon that follows surf(worldX) (the top of the rainbow); sx0..sx1 are screen columns, camX is the world x of column 0
+export function drawRainbowRibbon(g, sx0, sx1, camX, surf, t) {
+  for (let sx = sx0; sx <= sx1; sx++) {
+    const y = Math.round(surf(sx + camX));
+    for (let i = 0; i < 6; i++) { g.fillStyle = RAINBOW[i]; g.fillRect(sx, y + 2 + i * 2, 1, 2); }
+    g.fillStyle = '#ffffff'; g.fillRect(sx, y + 1, 1, 1);
+    g.fillStyle = '#7a5fd0'; g.fillRect(sx, y + 14, 1, 1);
+    if (((sx + camX + Math.floor(t * 0.6)) & 31) < 3) { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(sx, y + 2, 1, 1); }   // a glint that travels along it
+  }
+}
 function paintTarget(c) {   // a bullseye block
   px(c, '#241326', 0, 0, 16, 16); px(c, '#fff6d6', 1, 1, 14, 14); px(c, '#e63946', 2, 2, 12, 12); px(c, '#fff6d6', 4, 4, 8, 8); px(c, '#e63946', 5, 5, 6, 6); px(c, '#ffd23f', 7, 7, 2, 2);
   px(c, '#ffffff', 2, 2, 2, 1); px(c, '#b02a37', 2, 13, 12, 1);
