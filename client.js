@@ -1,10 +1,10 @@
 // Numja — a ninja-themed, Mario-style number-practice platformer for ages 6-7 (EN/ES).
 import { SafeAudioKit } from './kits/SafeAudioKit.js';
 import { STR, numWord, GAME_NAME } from './i18n.js';
-import { LEVELS, LEVELS_PER_WORLD, worldLevels, FLY, NOSTOMP, buildLevel, buildBossArena, pickFromPool, ARENA_COLS, TILE as TS, ROWS, GROUND, T } from './levels.js';
-import { makeArt, getTheme, PAL, drawDecor, drawGoal, drawCastle, drawCheckpoint, drawCoin, drawLava, drawPipComposite, drawItemFx, powerFxVisible, POWER_WARN_TICKS } from './art.js';
+import { LEVELS, LEVELS_PER_WORLD, worldLevels, FLY, NOSTOMP, buildLevel, buildBossArena, buildSlide, pickFromPool, ARENA_COLS, TILE as TS, ROWS, GROUND, T } from './levels.js';
+import { makeArt, getTheme, PAL, drawStormBolt, drawDecor, drawGoal, drawCastle, drawCheckpoint, drawCoin, drawLava, drawSecretDoor, drawDotGroup, drawDotFace, drawPipComposite, drawItemFx, powerFxVisible, POWER_WARN_TICKS } from './art.js';
 import { mulberry32, shuffle, genQuestion, BLOCK_KINDS, BLOCK_KINDS_W2, KINDS } from './quiz.js';
-import { validateChunks } from './chunks.js';
+import { validateChunks, CHUNKS } from './chunks.js';
 import { openParent } from './parent.js';
 
 const UW = 960, UH = 544, LW = 320, LH = 181, SC = 3, CAMY = 91;
@@ -37,13 +37,17 @@ for (let i = 1; i < legacyU && i <= LEVELS.length; i++) save.cleared[i] = true;
 if (legacyU > LEVELS_PER_WORLD) for (let i = 1; i <= LEVELS_PER_WORLD; i++) save.cleared[i] = true;
 if (save.difficulty !== 'easy' && save.difficulty !== 'hard') save.difficulty = 'normal';
 const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch {} };
-const quizOpts = () => ({ zero: R?.spec?.zero, step: R?.spec?.step, difficulty: save.difficulty });
+const quizOpts = () => ({ zero: R?.spec?.zero, step: R?.spec?.step, within: R?.spec?.within, difficulty: save.difficulty });
 const setDifficulty = d => {
   if (d !== 'easy' && d !== 'normal' && d !== 'hard') return;
   save.difficulty = d; persist(); SFX.click();
 };
 const levelCleared = id => !!(save.cleared[id] || (save.stars[id] || 0) > 0);
-const w1Complete = () => worldLevels(1).every(l => levelCleared(l.id));
+const WORLDS = 3;
+const worldCleared = w => worldLevels(w).every(l => levelCleared(l.id));
+const w1Complete = () => worldCleared(1);
+const worldOpen = w => w === 1 || (w >= 2 && w <= WORLDS && worldCleared(w - 1));   // each world opens when the one before it is cleared
+const worldNo = () => (R && R.spec ? R.spec.world : curWorld);
 let lang = save.lang === 'es' ? 'es' : 'en';
 const tr = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; };
 const word = n => numWord(lang, n);
@@ -79,7 +83,8 @@ const later = (ms, fn) => setTimeout(fn, ms);
 const arp = (notes, step, type = 'triangle', gain = 0.2, dur = 0.14) => notes.forEach((f, i) => later(i * step, () => tone(f, f, dur, type, gain)));
 const SFX = {
   jump() { tone(320, 700, 0.15, 'square', 0.1); },
-  coin() { tone(988, 988, 0.07, 'square', 0.1); later(70, () => tone(1319, 1319, 0.14, 'square', 0.1)); },
+  // a chain of coins climbs a major scale (step 0 = the plain coin sound), like the coin ladder in Mario
+  coin(step = 0) { const f = 988 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16][Math.min(step, 9)] / 12); tone(f, f, 0.07, 'square', 0.1); later(70, () => tone(f * 1.335, f * 1.335, 0.14, 'square', 0.1)); },
   pick() { arp([660, 880, 1175], 60); },
   good() { arp([523, 659, 784, 1047], 85); },
   bad() { tone(240, 150, 0.22, 'triangle', 0.18); },
@@ -92,7 +97,28 @@ const SFX = {
   star() { arp([784, 1047], 90, 'triangle', 0.22, 0.2); },
   tick() { tone(880, 880, 0.05, 'square', 0.08); },
   timeup() { arp([523, 440, 349, 262], 160, 'triangle', 0.22, 0.28); },
-  power() { arp([523, 659, 784, 1047, 1319], 60, 'square', 0.1, 0.12); },
+  power(kind) {   // every power-up has its own little jingle
+    const J = { spring: [392, 523, 784, 1047, 784], magnet: [440, 880, 440, 880, 1175], hammer: [196, 262, 196, 392, 523], shield: [523, 659, 523, 784, 1047],
+      fart_box: [330, 392, 330, 262, 392], ninja: [659, 523, 784, 659, 1047], car_key: [262, 330, 392, 523, 523], hourglass: [880, 740, 622, 740, 880], flower: [523, 784, 659, 1047, 1319] };
+    arp(J[kind] || [523, 659, 784, 1047, 1319], 60, kind === 'hammer' || kind === 'fart_box' ? 'sawtooth' : 'square', 0.1, 0.12);
+  },
+  // ---- the "every action makes a sound" set
+  land(s = 0.5) { tone(150 - 40 * s, 60, 0.06 + 0.07 * s, 'triangle', 0.07 + 0.09 * s); },
+  step() { tone(110 + Math.random() * 25, 70, 0.035, 'triangle', 0.045); },
+  fall() { tone(900, 160, 0.5, 'triangle', 0.12); },
+  itemPop() { tone(300, 900, 0.09, 'square', 0.09); later(80, () => tone(900, 1300, 0.08, 'square', 0.07)); },
+  whoosh() { tone(200, 900, 0.18, 'triangle', 0.1); later(60, () => tone(500, 1200, 0.12, 'sine', 0.07)); },
+  go() { arp([392, 523, 659, 784], 70, 'square', 0.09, 0.1); },
+  ring() { tone(1200, 1800, 0.12, 'sine', 0.07); },
+  nope() { tone(300, 220, 0.12, 'triangle', 0.1); later(70, () => tone(230, 170, 0.14, 'triangle', 0.1)); },
+  count(i = 0) { tone(600 + Math.min(i, 30) * 14, 600 + Math.min(i, 30) * 14, 0.04, 'square', 0.06); },
+  bridgeClose() { tone(180, 45, 0.45, 'sawtooth', 0.14); later(70, () => tone(900, 300, 0.25, 'triangle', 0.08)); },
+  bridgeOpen() { arp([392, 523, 659, 784, 1047], 50, 'triangle', 0.1, 0.12); },
+  secret() { arp([523, 659, 784, 1047, 1319, 1568], 70, 'triangle', 0.14, 0.2); later(420, () => tone(2093, 2093, 0.3, 'sine', 0.08)); },
+  slideStart() { tone(300, 1500, 0.5, 'triangle', 0.14); later(120, () => arp([784, 988, 1175, 1568], 80, 'square', 0.08, 0.12)); },
+  dotsAlert() { tone(180, 150, 0.16, 'sawtooth', 0.1); later(110, () => tone(150, 120, 0.2, 'sawtooth', 0.1)); },
+  nice(n = 5) { for (let i = 0; i < Math.min(n, 10); i++) later(i * 70, () => { const f = 523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][i] / 12); tone(f, f, 0.12, 'triangle', 0.13); }); },
+  boing() { tone(200, 600, 0.12, 'sine', 0.15); later(110, () => tone(600, 150, 0.2, 'sine', 0.12)); },
   starPower() { arp([784, 988, 1175, 1568, 1175, 1568, 1976], 70, 'square', 0.1, 0.12); },
   throwStar() { tone(1000, 520, 0.08, 'square', 0.08); },
   shield() { tone(500, 200, 0.2, 'triangle', 0.16); },
@@ -102,6 +128,7 @@ const SFX = {
   splat() { tone(380, 120, 0.16, 'square', 0.14); later(40, () => tone(220, 80, 0.12, 'triangle', 0.1)); },
   roar() { tone(120, 60, 0.5, 'sawtooth', 0.16); later(120, () => tone(160, 70, 0.4, 'square', 0.1)); },
   burn() { tone(600, 80, 0.4, 'sawtooth', 0.12); },
+  zap() { tone(1500, 80, 0.28, 'sawtooth', 0.15); later(35, () => tone(1000, 60, 0.22, 'square', 0.1)); later(90, () => tone(180, 50, 0.3, 'triangle', 0.16)); },
   boom() { tone(140, 40, 0.5, 'triangle', 0.3); later(80, () => tone(90, 35, 0.5, 'square', 0.14)); },
   // level complete: a short, happy major-key fanfare (~3 s): rising run, bouncy tune, big final chord
   victory() {
@@ -132,14 +159,20 @@ BGMS.boss = { step: 115, wave: 'square', gain: 0.18, bassEvery: 4, bass: [N.A2, 
   mel: [N.A4, N.A4, 0, N.C5, N.A4, 0, N.E5, 0, N.D5, 0, N.C5, N.B4, N.A4, 0, 0, 0, N.G5, 0, N.E5, 0, N.D5, N.E5, N.C5, 0, N.B4, 0, N.A4, 0, 0, 0, 0, 0] };
 BGMS.boss2 = { step: 135, wave: 'sawtooth', gain: 0.1, bassEvery: 4, bass: [N.E2, N.E2, N.F2, N.E2], bass2: [N.Bb2, N.B2], drumEvery: 2, drumLow: true,
   mel: [N.E4, N.E4, 0, N.F4, N.E4, 0, N.Bb4, 0, N.F4, 0, N.E4, N.Bb3, N.B3, 0, 0, 0, N.Bb4, 0, N.E4, 0, N.F4, N.E4, N.Ab3, 0, N.Bb3, 0, N.E4, 0, 0, 0, 0, 0] };
+// World 3 music (sky): light and floaty, C major pentatonic; the boss theme is a stormy A minor
+BGMS.level3 = { step: 175, wave: 'triangle', gain: 0.27, bassEvery: 8, bass: [130.81, 110, 87.31, 98], drumEvery: 4,
+  mel: [N.E5, 0, N.G5, 0, N.A5, N.G5, N.E5, 0, N.D5, 0, N.E5, 0, N.G5, N.E5, N.D5, 0, N.C5, 0, N.E5, 0, N.G5, 0, N.A5, 0, N.G5, N.E5, N.D5, 0, N.C5, 0, 0, 0] };
+BGMS.map3 = { step: 300, wave: 'sine', gain: 0.4, bassEvery: 8, bass: [130.81, 98, 110, 87.31], drumEvery: 0,
+  mel: [N.G5, 0, 0, N.E5, 0, 0, N.D5, 0, N.E5, 0, 0, 0, N.C5, 0, 0, 0, N.D5, 0, 0, N.G5, 0, 0, N.E5, 0, N.D5, 0, N.C5, 0, 0, 0, 0, 0] };
+BGMS.boss3 = { step: 105, wave: 'sawtooth', gain: 0.11, bassEvery: 4, bass: [N.A2, N.A2, N.F2, N.G2], drumEvery: 2,
+  mel: [N.A4, N.A4, 0, N.C5, N.A4, 0, N.E5, 0, N.D5, N.C5, N.A4, 0, N.G3, 0, N.A4, 0, N.E5, 0, N.E5, N.D5, N.C5, 0, N.B4, N.A4, N.E4, 0, N.A4, 0, 0, 0, 0, 0] };
 // super-star music: fast, bright, bouncing arpeggios in C major (plays while the star power lasts)
 BGMS.star = { step: 85, wave: 'square', gain: 0.17, bassEvery: 4, bass: [130.81, 130.81, 174.61, 98], drumEvery: 2,
   mel: [523.25, 659.25, 783.99, 659.25, 523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880, 698.46, 587.33, 698.46, 880, 698.46,
     659.25, 783.99, 1046.5, 783.99, 659.25, 783.99, 1046.5, 783.99, 587.33, 783.99, 987.77, 783.99, 1046.5, 0, 783.99, 0] };
 const bgm = { name: null, timer: null, i: 0 };
 function stopBgm() { clearInterval(bgm.timer); bgm.timer = null; bgm.name = null; }
-const inWorld2 = () => curWorld === 2 || (R && R.spec && R.spec.world === 2);
-const bgmName = base => base + (inWorld2() ? '2' : '');
+const bgmName = base => base + ({ 2: '2', 3: '3' }[worldNo()] || '');   // world 1 keeps the plain names
 function playBgm(name) {
   if (bgm.name === name) return;
   stopBgm(); bgm.name = name; bgm.i = 0;
@@ -299,12 +332,12 @@ let R = null;      // level runtime
 let C = null;      // challenge runtime
 let QZ = null;     // active quiz round (block quiz or challenge round)
 let mapSel = 0, resultInfo = null, bot = false;
-let curWorld = save.world === 2 && w1Complete() ? 2 : 1;   // which world map is shown
+let curWorld = save.world >= 1 && save.world <= WORLDS && worldOpen(save.world) ? save.world : 1;   // which world map is shown
 let parentOpen = false;                                                              // the grown-ups page is open
 let btns = [];
 const stats = { mistakes: 0 };
 const confetti = [];
-function setScene(s) { scene = s; sceneT = 0; }
+function setScene(s) { if ((s === 'pause' && scene === 'level') || (s === 'level' && scene === 'pause')) SFX.click(); scene = s; sceneT = 0; }
 setAmb(PAL.map.amb);
 
 // ---------------- input ----------------
@@ -338,9 +371,12 @@ function held(name) {
 function onKey(code) {
   if (scene === 'title') { if (code === 'Enter') enterMap(); return; }
   if (scene === 'map') {
-    if (code === 'ArrowLeft') mapSel = clamp(mapSel - 1, 0, LEVELS_PER_WORLD - 1);
-    else if (code === 'ArrowRight') mapSel = clamp(mapSel + 1, 0, LEVELS_PER_WORLD - 1);
-    else if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'Tab') switchWorld(curWorld === 1 ? 2 : 1);
+    if (code === 'ArrowLeft' || code === 'ArrowRight') { const m0 = mapSel; mapSel = clamp(mapSel + (code === 'ArrowLeft' ? -1 : 1), 0, LEVELS_PER_WORLD - 1); mapSel !== m0 ? SFX.click() : SFX.nope(); }
+    else if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'Tab') {   // on to the next open world (up = the one before)
+      const dir = code === 'ArrowUp' ? -1 : 1; let w = curWorld;
+      for (let k = 0; k < WORLDS; k++) { w = ((w - 1 + dir + WORLDS) % WORLDS) + 1; if (worldOpen(w)) break; }
+      if (w === curWorld) SFX.bad(); else switchWorld(w);
+    }
     else if (code === 'Enter' || code === 'Space') tryStart(mapSel);
     return;
   }
@@ -358,8 +394,8 @@ function onKey(code) {
     if (QZ.type === 'trace') { if (code === 'KeyC') clearTrace(QZ); return; }
     const n = QZ.q.choices.length, dig = /^(Digit|Numpad)([1-6])$/.exec(code);
     if (dig && +dig[2] <= n) answerChoice(+dig[2] - 1);
-    else if (code === 'ArrowLeft') QZ.sel = (QZ.sel + n - 1) % n;
-    else if (code === 'ArrowRight') QZ.sel = (QZ.sel + 1) % n;
+    else if (code === 'ArrowLeft') { QZ.sel = (QZ.sel + n - 1) % n; SFX.click(); }
+    else if (code === 'ArrowRight') { QZ.sel = (QZ.sel + 1) % n; SFX.click(); }
     else if (code === 'Enter' || code === 'Space') answerChoice(QZ.sel);
     return;
   }
@@ -436,27 +472,24 @@ muteBtn.addEventListener('click', () => {
 });
 
 // ---------------- scene control ----------------
-const world2Open = () => w1Complete();
-const levelPlayable = lv => {
-  if (lv.world === 2 && !world2Open()) return false;
-  return true; // any level in an open world is freely selectable
-};
+const levelPlayable = lv => worldOpen(lv.world);   // any level in an open world is freely selectable
 const recommendedLevel = () => {
   const lvls = worldLevels(curWorld);
   const idx = lvls.findIndex(l => !levelCleared(l.id));
   return idx >= 0 ? idx : 0;
 };
-const mapTheme = () => (curWorld === 2 ? 'lavamap' : 'map');
+const mapTheme = () => ['map', 'lavamap', 'skymap'][curWorld - 1];
 const globalIdx = i => (curWorld - 1) * LEVELS_PER_WORLD + i;
 function enterMap(world) {
   card.hidden = true; stopLevelState(); setScene('map');
-  curWorld = world === 2 && world2Open() ? 2 : world === 1 ? 1 : (save.world === 2 && world2Open() ? 2 : 1);
+  const want = world >= 1 && world <= WORLDS ? world : save.world;
+  curWorld = want >= 1 && want <= WORLDS && worldOpen(want) ? want : 1;
   save.world = curWorld; persist();
   playBgm(bgmName('map')); setAmb(PAL[mapTheme()].amb);
   mapSel = clamp(recommendedLevel(), 0, LEVELS_PER_WORLD - 1);
 }
 function switchWorld(w) {
-  if (w === 2 && !world2Open()) { SFX.bad(); return; }
+  if (!worldOpen(w)) { SFX.bad(); return; }
   if (w === curWorld) return;
   SFX.click(); curWorld = w; save.world = w; persist();
   playBgm(bgmName('map')); setAmb(PAL[mapTheme()].amb);
@@ -493,14 +526,49 @@ function startLevel(idx) {
     timeLeft: (spec.time + (save.difficulty === 'easy' ? 30 : 0)) * 60, lastSec: spec.time + (save.difficulty === 'easy' ? 30 : 0),
     flower: false, star: 0, springT: 0, magnetT: 0, shield: false, ninjaT: 0, carT: 0, carLights: true, fartT: 0, hammerT: 0, hammerSwing: 0, hourglassFlash: 0, jetDir: 0,
     shotCool: 0, items: [], shots: [], eggs: 0, hearts: 3, boss: null, bossLost: false, lava: !!PAL[spec.theme].lava,
-    player: { x: 2 * TS, y: GROUND * TS - 17, w: 11, h: 17, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0 },
+    player: { x: 2 * TS, y: GROUND * TS - 17, w: 11, h: 17, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0, sqx: 1, sqy: 1 },
+    rings: [], combo: 0, comboT: 0, chain: 0, stepT: 0, look: 0,
     bubbles: d.bubbles.map((b, i) => ({ ...b, id: i, taken: false, wob: 0 })),
     coinsList: d.coins.map(c => ({ ...c })), enemies: d.enemies.map(e => ({ ...e })),
     bumps: new Map(), parts: [], pops: [], checkX: 2 * TS, checkOn: new Set(), finish: null,
+    bridges: (d.bridges || []).map((b, i) => ({ ...b, off: (i * 131 + 40) % bridgeTimes(spec).cycle })), door: null, slide: false, parent: null,
   };
   R.cam = EXW; QZ = null; C = null; jumpBuf = 0;
+  FX.shake = FX.stop = FX.vig = 0; FX.coinDisp = FX.lastCoins = 0;
+  updateBridges(true);
   setAmb(R.th.pal.amb);
-  setScene('level'); playBgm(bgmName('level'));
+  setScene('level'); playBgm(bgmName('level')); SFX.go();
+}
+
+// ---------------- World 3 traps: rainbow bridges that open and close ----------------
+// A bridge is open, then flickers for a moment (still solid: time to hurry or step back), then fades away, then returns.
+// It gets quicker to close and slower to come back in the later levels.
+function bridgeTimes(spec) {
+  const n = spec.num || 2, open = 330 - 30 * (n - 1), warn = 55, closed = 90 + 15 * (n - 1);
+  return { open, warn, closed, cycle: open + warn + closed };
+}
+const bridgeState = (b, tm, t) => { const u = (t + b.off) % tm.cycle; return u < tm.open ? 'open' : u < tm.open + tm.warn ? 'warn' : 'closed'; };
+const bridgeLeft = b => { const tm = bridgeTimes(R.spec), u = (R.t + b.off) % tm.cycle; return u < tm.open ? tm.open - u : 0; };   // ticks of "open" still to come
+function updateBridges(force) {
+  if (!R.bridges.length) return;
+  const tm = bridgeTimes(R.spec), p = R.player;
+  for (const b of R.bridges) {
+    const st = bridgeState(b, tm, R.t), near = Math.abs((b.x0 + b.x1) / 2 * TS - p.x) < 280;
+    if (st === 'warn' && b.st === 'warn' && near && R.t % 12 === 0) SFX.tick();   // a ticking warning while it flickers (only if you are close enough to hear it)
+    if (st === b.st && !force) continue;
+    const was = b.st; b.st = st;
+    const solid = st !== 'closed';
+    for (let x = b.x0; x <= b.x1; x++) R.grid[b.row][x] = solid ? T.BRIDGE : T.EMPTY;
+    if (st === 'warn' && !force && near) SFX.tick();
+    if (st === 'closed' && was) {   // the bridge vanishes: whoever is standing on it falls and loses 5 seconds
+      if (near) { SFX.bridgeClose(); addShake(2.5); }
+      for (let x = b.x0; x <= b.x1; x++) { spark(x * TS + 8, b.row * TS + 4, ['#ff6b6b', '#ffe066', '#4dabf7', '#9775fa'], 2, 0.8); puff(x * TS + 8, b.row * TS + 8, 1); }
+      if (p.onGround && p.x + p.w > b.x0 * TS && p.x < (b.x1 + 1) * TS && Math.floor((p.y + p.h + 1) / TS) === b.row) {
+        R.timeLeft = Math.max(0, R.timeLeft - 300); R.timeHit = 45; addShake(4); FX.vig = 0.7; popup(tr('bridge_fall'), p.x - 40, p.y - 24, '#ff5a5a');
+      }
+    }
+    if (st === 'open' && was === 'closed') { if (near) SFX.bridgeOpen(); for (let x = b.x0; x <= b.x1; x++) sparkle(x * TS + 8, b.row * TS + 4, ['#fff', '#ffe066', '#9775fa'], 2, 0.9); }
+  }
 }
 
 function popup(text, x, y, color = '#fff') { R.pops.push({ text, x, y, t: 0, color }); }
@@ -512,12 +580,71 @@ function burstUI(x, y, n = 30) {
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 6; confetti.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, life: 60 + Math.random() * 40, col: cols[i % cols.length], s: 5 + Math.random() * 6 }); }
 }
 
+// ---------------- juice: screen shake, hit-stop, sparkles, rings ----------------
+// Every action gets feedback (a sound, a burst, a nudge of the screen) and a reward (a coin, a pop-up, a higher note), so the next action feels good too.
+// Calm mode (pause menu / grown-ups page) turns the screen shake, hit-stop and flashes off.
+const FX = { shake: 0, stop: 0, vig: 0, coinDisp: 0, coinPop: 0, lastCoins: 0 };
+const calm = () => !!save.calm;
+function addShake(a) { if (!calm()) FX.shake = Math.min(14, Math.max(FX.shake, a)); }   // (a ~ pixels at the strongest moment; it fades out in about 20 ticks)
+function hitStop(n) { if (!calm()) FX.stop = Math.max(FX.stop, n); }                       // a tiny freeze on a hit: it makes impacts feel heavy
+const rnd01 = Math.random;
+function sparkle(x, y, cols, n = 8, sp = 1.6, size = 3) {   // little 4-point stars
+  if (!R) return;
+  for (let i = 0; i < n; i++) { const a = rnd01() * 6.28, v = sp * (0.35 + rnd01()); R.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.5, life: 26 + rnd01() * 20, col: cols[i % cols.length], kind: 'star', g: 0.035, fade: 1, size }); }
+}
+function puff(x, y, n = 3, dir = 0) {   // dust
+  if (!R) return;
+  for (let i = 0; i < n; i++) R.parts.push({ x: x + (rnd01() - 0.5) * 6, y: y - 1, vx: (rnd01() - 0.5) * 0.7 + dir * 0.35, vy: -0.1 - rnd01() * 0.35, life: 14 + rnd01() * 10, col: 'rgba(255,255,255,.8)', g: -0.004, drag: 0.95, fade: 1, size: 2 + ((rnd01() * 2) | 0) });
+}
+function ring(x, y, col = '#fff', max = 22) { if (R && R.rings) R.rings.push({ x, y, r: 2, max, col, t: 0 }); }
+function juicePower(kind, x, y) {   // the burst colours of each power-up
+  const C = { flower: ['#ff4d6d', '#ff9bb0', '#fff'], star: ['#ffd23f', '#fff6b0', '#fff'], spring: ['#74c0fc', '#d0ebff', '#fff'], magnet: ['#ffd43b', '#fff3a8', '#fff'], hourglass: ['#fab005', '#ffe8a3', '#fff'],
+    shield: ['#4dabf7', '#a5d8ff', '#fff'], car_key: ['#e03131', '#ff8787', '#fff'], fart_box: ['#82c91e', '#c0eb75', '#fff'], ninja: ['#ff8fb1', '#ffd6e4', '#fff'], hammer: ['#e8590c', '#ffa94d', '#fff'] }[kind] || ['#fff'];
+  sparkle(x, y, C, 16, 2.2, 5); ring(x, y, C[0], 34); addShake(kind === 'star' ? 2.5 : 1.4); SFX.ring();
+}
+function coinFx(x, y) {   // a chain of coins within 1.3 s climbs a scale; every 5th coin of a chain is worth one extra
+  R.combo = R.comboT > 0 ? R.combo + 1 : 0; R.comboT = 80;
+  SFX.coin(R.combo); sparkle(x, y, ['#ffd23f', '#fff3a8', '#fff'], 4 + Math.min(R.combo, 6), 1.1); ring(x, y, '#ffd23f', 9 + Math.min(R.combo, 8) * 1.5);
+  if (R.combo > 0 && R.combo % 5 === 4) { R.coins++; popup('+1 \u2605', x - 12, y - 16, '#fff3a8'); sparkle(x, y, ['#fff', '#ffd23f'], 10, 2, 5); }
+}
+function landFx(p, vy) {   // the pig lands: squash, dust and a soft thud (a big drop also shakes the screen a little)
+  const s = clamp((vy - 1.4) / 4.5, 0, 1);
+  p.sqx = 1 + 0.2 * s + 0.04; p.sqy = 1 - 0.2 * s - 0.04;
+  puff(p.x + p.w / 2, p.y + p.h, 1 + Math.round(s * 3)); SFX.land(s); if (s > 0.55) addShake(s * 2.4);
+  R.chain = 0;
+}
+
 // ---------------- level physics ----------------
-const GRAV = 0.28, JUMPV = 5.8, MAXV = 1.7;
+const GRAV = 0.28, JUMPV = 5.8, MAXV = 1.95;   // (the run speed was 1.7 before the "juice" update: 15% faster; jump height / gravity unchanged)
 const solidAt = (tx, ty) => { if (tx < 0 || tx >= R.cols) return true; if (ty < 0 || ty >= ROWS) return false; return R.grid[ty][tx] !== 0; };
+
+// Would the pig land on something solid if it held direction `dir` (-1 left, 0 nothing, 1 right) for the rest of this jump? (same air physics as the real thing)
+function botLands(p, dir) {
+  let x = p.x, y = p.y, vx = p.vx, vy = p.vy;
+  for (let i = 0; i < 100; i++) {
+    if (dir) { if (Math.sign(vx) !== dir) vx += dir * 0.23; vx += dir * 0.23; } else { vx *= 0.96; if (Math.abs(vx) < 0.05) vx = 0; }
+    vx = clamp(vx, -MAXV, MAXV);
+    const nx = x + vx, wx = Math.floor((vx > 0 ? nx + p.w : nx) / TS);
+    let blocked = false;
+    if (vx) for (let ty = Math.floor(y / TS); ty <= Math.floor((y + p.h - 0.01) / TS); ty++) if (solidAt(wx, ty)) blocked = true;
+    if (blocked) vx = 0; else x = nx;
+    vy = Math.min(vy + GRAV, 6); y += vy;
+    if (vy > 0) { const ty = Math.floor((y + p.h) / TS); for (let tx = Math.floor(x / TS); tx <= Math.floor((x + p.w - 0.01) / TS); tx++) if (solidAt(tx, ty)) return true; }
+    else if (vy < 0 && solidAt(Math.floor((x + p.w / 2) / TS), Math.floor(y / TS))) vy = 0;
+    if (y > ROWS * TS) return false;
+  }
+  return true;
+}
 
 function botInput() {
   const p = R.player, out = { left: false, right: true, jump: false, hold: true }, cx = p.x + p.w / 2;
+  if (R.slide) return out;   // the rainbow slide runs by itself: the bot just lets it carry it into the dots and answers the questions
+  // a rainbow bridge about to close: wait on solid ground (never step onto one that is flickering or gone)
+  for (const b of R.bridges) {
+    const ahead = b.x0 * TS - (p.x + p.w), onIt = p.x + p.w > b.x0 * TS && p.x < (b.x1 + 1) * TS;
+    if (!onIt && p.onGround && ahead > -2 && ahead < 22 && p.x < b.x0 * TS && b.st !== 'open') { out.right = false; out.hold = false; return out; }
+    if (!onIt && p.onGround && ahead > -2 && ahead < 22 && p.x < b.x0 * TS && bridgeLeft(b) < ((b.x1 - b.x0 + 3) * TS) / MAXV + 20) { out.right = false; out.hold = false; return out; }
+  }
   const want = R.spec.targets[R.next];
   let wb = null;
   for (const b of R.bubbles) if (!b.taken && !b.decoy && b.n === want && (!wb || Math.abs(b.x - cx) < Math.abs(wb.x - cx))) wb = b;   // the real bubble (a decoy that happens to show the same number may be out of reach)
@@ -536,19 +663,32 @@ function botInput() {
   let ledgeJump = false;
   if (wb && p.onGround && p.y + p.h - wb.y > 40) {
     const dt = wb.x >= cx ? 1 : -1, tx0 = Math.floor(cx / TS), fr = Math.floor((p.y + p.h + 0.5) / TS);
-    let ledge = null;
-    for (let k = 1; k <= 4 && !ledge; k++) for (let up = 1; up <= 3 && !ledge; up++) {
-      const tx = tx0 + dt * k, ty = fr - up;
-      if (solidAt(tx, ty) && !solidAt(tx, ty - 1) && !solidAt(tx, ty - 2)) ledge = { tx, up };
-    }
+    let ledge = null, dl = dt;
+    const find = (dir, kmax) => {
+      for (let k = 1; k <= kmax; k++) for (let up = 1; up <= 3; up++) {
+        const tx = tx0 + dir * k, ty = fr - up;
+        if (solidAt(tx, ty) && !solidAt(tx, ty - 1) && !solidAt(tx, ty - 2)) return { tx, up };
+      }
+      return null;
+    };
+    ledge = find(dt, 4);
+    // stuck right under a high bubble with no ledge close by: the stairs up may start further away, even behind us. Commit to that walk (or the next step flips it back).
+    if (!ledge && R.botLedge && R.t < R.botLedge.t && R.botLedge.fr === fr) { ledge = find(R.botLedge.dir, 12); if (ledge) dl = R.botLedge.dir; else R.botLedge = null; }
+    else if (!ledge && p.y + p.h - wb.y > 70 && Math.abs(wb.x - cx) < 40) for (const dir of [-dt, dt]) { ledge = find(dir, 12); if (ledge) { dl = dir; R.botLedge = { dir, fr, t: R.t + 300 }; break; } }
     if (ledge) {
       let head = true; for (let r = fr - 1; r >= fr - 1 - ledge.up - 1; r--) if (solidAt(tx0, r)) head = false;   // no ceiling right above us
-      out.left = dt < 0; out.right = dt > 0;
-      const edge = dt > 0 ? ledge.tx * TS - (p.x + p.w) : p.x - (ledge.tx + 1) * TS;
+      out.left = dl < 0; out.right = dl > 0;
+      const edge = dl > 0 ? ledge.tx * TS - (p.x + p.w) : p.x - (ledge.tx + 1) * TS;
       if (head && edge <= 24) ledgeJump = true;
     }
   }
   if (p.onGround && (wall || gap || bubbleJump || foeJump || ledgeJump)) out.jump = true;
+  // in the air (small clouds!): steer like a player would; if carrying on would miss every ledge, let go of the key or turn back
+  if (!p.onGround) {
+    if (R.botLedge && R.t < R.botLedge.t) { out.left = R.botLedge.dir < 0; out.right = R.botLedge.dir > 0; }   // mid-jump towards the stairs we committed to
+    const dir = out.left ? -1 : 1;
+    if (!botLands(p, dir)) for (const alt of [0, -dir]) if (botLands(p, alt)) { out.left = alt < 0; out.right = alt > 0; break; }
+  }
   return out;
 }
 
@@ -573,6 +713,7 @@ function updateFoes() {
 
 // ---- power-ups: shuriken flower + super star ----
 function spawnItem(kind, tx, ty) {
+  SFX.itemPop(); sparkle(tx * TS + 8, ty * TS + 4, ['#fff', '#ffd23f'], 8, 1.4); ring(tx * TS + 8, ty * TS + 6, '#fff', 20);
   R.items.push({ kind, x: tx * TS + 2, y: ty * TS + 2, w: 12, h: 12, vx: 0, vy: 0, state: 'rise', t: 0, life: kind === 'star' ? 720 : 6000, dir: R.player.face || 1 });
 }
 // What lies ahead of the pig (the next ~19 tiles)? The power-up picker uses this so a reward is useful where it is found.
@@ -629,15 +770,16 @@ function givePower(kind, x, y) {
   const msg = POWER_MSG[kind] || 'got_flower';
   if (kind === 'flower' && R.flower) { R.coins += 3; popup('+3', x, y, '#ffd23f'); SFX.coin(); return; }   // already holding one: a coin bonus instead
   if (kind !== 'hourglass') clearPowers();
+  juicePower(kind, p.x + p.w / 2, p.y + 6); p.sqx = 0.88; p.sqy = 1.15;
   if (kind === 'flower') {
-    R.flower = true; SFX.power(); popup(tr(msg), x - 40, y - 8, '#ff8fb1'); spark(p.x + 5, p.y + 6, ['#ff4d6d', '#ff9bb0', '#fff'], 14, 1.5);
+    R.flower = true; SFX.power('flower'); popup(tr(msg), x - 40, y - 8, '#ff8fb1'); spark(p.x + 5, p.y + 6, ['#ff4d6d', '#ff9bb0', '#fff'], 14, 1.5);
     return;
   }
   if (kind === 'star') {
     R.star = 480; SFX.starPower(); playBgm('star'); popup(tr(msg), x - 50, y - 8, '#ffd23f'); spark(p.x + 5, p.y + 6, ['#ffd23f', '#fff6b0', '#fff'], 16, 1.6);
     return;
   }
-  SFX.power();
+  SFX.power(kind);
   if (kind === 'spring') { R.springT = 900; popup(tr(msg), x - 50, y - 8, '#74c0fc'); }
   else if (kind === 'magnet') { R.magnetT = 720; popup(tr(msg), x - 50, y - 8, '#ffd43b'); }
   else if (kind === 'hourglass') { R.timeLeft += 15 * 60; R.lastSec = Math.ceil(R.timeLeft / 60); R.hourglassFlash = 90; popup(tr(msg), x - 40, y - 8, '#fab005'); SFX.tick(); }
@@ -684,19 +826,23 @@ function throwShuriken() {
 }
 function killFoe(e, cause) {
   e.alive = false; e.sq = 24; R.coins++; SFX.stomp();
-  spark(e.x + e.w / 2, e.y + e.h / 2, cause === 'star' ? ['#ffd23f', '#fff6b0', '#fff'] : ['#e8eefc', '#ff5a5a', '#fff'], 10);
+  const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+  spark(cx, cy, cause === 'star' ? ['#ffd23f', '#fff6b0', '#fff'] : ['#e8eefc', '#ff5a5a', '#fff'], 10);
+  sparkle(cx, cy, ['#fff', '#ffd23f', '#ff8fb1'], 6, 1.8); ring(cx, cy, '#fff', 20);
+  if (cause === 'stomp') { addShake(2.6); hitStop(3); puff(cx, e.y + e.h, 4); } else { addShake(cause === 'star' ? 1.6 : 1); hitStop(1); }
   popup('+1', e.x, e.y - 8, '#ffd23f');
 }
 function updateShots() {
   for (const s of R.shots) {
     s.t++; s.x += s.vx;
+    if (!s.egg && R.grid[Math.floor(s.y / TS)]?.[Math.floor(s.x / TS)] === T.TARGET) { hitTarget(Math.floor(s.x / TS), Math.floor(s.y / TS)); s.dead = true; continue; }
     if (s.t > 75 || solidAt(Math.floor(s.x / TS), Math.floor(s.y / TS))) { s.dead = true; spark(s.x, s.y, s.egg ? ['#fffaf0', '#ffe9c4'] : ['#e8eefc'], 4, 0.8); continue; }
     if (s.egg) { // eggs only hurt the boss
       const B = R.boss;
       if (B && B.phase === 'fight' && s.x > B.x && s.x < B.x + B.w && s.y > B.y && s.y < B.y + B.h) { s.dead = true; bossHurt('egg'); }
       continue;
     }
-    for (const e of R.enemies) if (e.alive && s.x > e.x - 3 && s.x < e.x + e.w + 3 && s.y > e.y - 3 && s.y < e.y + e.h + 3) { killFoe(e, 'shuriken'); s.dead = true; break; }
+    for (const e of R.enemies) if (e.alive && e.type !== 'dots' && s.x > e.x - 3 && s.x < e.x + e.w + 3 && s.y > e.y - 3 && s.y < e.y + e.h + 3) { killFoe(e, 'shuriken'); s.dead = true; break; }
   }
   R.shots = R.shots.filter(s => !s.dead);
 }
@@ -704,6 +850,7 @@ function updateShots() {
 function hurtPlayer(fromX) {
   const p = R.player;
   if (R.invuln > 0 || R.star > 0) return;
+  addShake(3.5); hitStop(3);
   if (R.carT > 0) { R.carT = 0; R.invuln = 50; SFX.shield(); popup(tr('power_lost'), p.x - 20, p.y - 14, '#e03131'); return; }
   if (R.shield) {
     R.shield = false; R.invuln = 70; p.vx = p.x + p.w / 2 < fromX ? -2 : 2; p.vy = -2.2; p.onGround = false;
@@ -717,10 +864,11 @@ function hurtPlayer(fromX) {
   }
   p.vx = p.x + p.w / 2 < fromX ? -2.4 : 2.4; p.vy = -2.8; p.onGround = false;
   R.invuln = 70; R.timeLeft = Math.max(0, R.timeLeft - 300); R.flash = 16; R.timeHit = 45;
+  addShake(6); hitStop(2); FX.vig = 1; p.sqx = 1.2; p.sqy = 0.82;
   SFX.hurt(); popup(tr('hit'), p.x, p.y - 14, '#ff5a5a'); spark(p.x + 5, p.y + 8, ['#ff5a5a', '#fff'], 10, 1.4);
 }
 function timeUp() {
-  R.timeLeft = 0; R.bossLost = false; stopBgm(); SFX.timeup(); QZ = null; setScene('timeup');
+  R.timeLeft = 0; R.bossLost = false; stopBgm(); SFX.timeup(); addShake(6); QZ = null; setScene('timeup');
 }
 // after a failure: retry the level, or just the boss arena if the boss won
 function retryAfterFail() { if (R && R.bossLost) enterBoss(); else startLevel(R.idx); }
@@ -744,7 +892,7 @@ function enterBoss() {
   R.d = { ...R.d, ...A }; R.cols = A.cols; R.grid = A.grid.map(r => r.slice());
   R.bubbles = []; R.coinsList = []; R.enemies = []; R.items = []; R.shots = []; R.pops = []; R.parts = [];
   { const [lo, hi] = camRange(); R.cam = (lo + hi) / 2; }
-  R.finish = null; R.checkX = 2 * TS; R.banner = 0; R.flower = false; R.star = 0; R.springT = R.magnetT = R.ninjaT = R.carT = R.fartT = R.hammerT = 0; R.shield = false; R.hammerSwing = 0; R.hourglassFlash = 0;
+  R.bridges = []; R.door = null; R.finish = null; R.checkX = 2 * TS; R.banner = 0; R.flower = false; R.star = 0; R.springT = R.magnetT = R.ninjaT = R.carT = R.fartT = R.hammerT = 0; R.shield = false; R.hammerSwing = 0; R.hourglassFlash = 0;
   R.eggs = 0; R.hearts = 3; R.bossLost = false; R.invuln = 60; R.shotCool = 0;
   const p = R.player; p.x = 2 * TS; p.y = GROUND * TS - p.h; p.vx = p.vy = 0; p.onGround = true; p.face = 1; jumpBuf = 0;
   const bk = (tx) => ({ x: tx * TS + TS / 2, y: 11 * TS, ready: true, cd: 0 });
@@ -805,7 +953,13 @@ function tickBoss() {
   // projectiles
   for (const pr of B.projs) {
     pr.t++;
-    if (pr.kind === 'fire') { pr.x += pr.vx; pr.y += pr.vy || 0; }
+    if (pr.kind === 'bolt') {   // the Thunderbird's lightning: a warning on the floor first, then a strike down the whole column
+      if (pr.t === pr.warn) { SFX.zap(); B.shake = Math.max(B.shake, 8); addShake(2.5); }
+      if (pr.t > pr.warn + pr.strike) pr.dead = true;
+      else if (pr.t >= pr.warn && B.phase === 'fight' && p.x < pr.x + pr.w / 2 && p.x + p.w > pr.x - pr.w / 2) { pr.dead = true; bossHit(pr.x, 'bolt'); }
+      continue;
+    }
+    if (pr.kind === 'fire' || pr.kind === 'feather') { pr.x += pr.vx; pr.y += pr.vy || 0; if (pr.y > GROUND * TS) pr.dead = true; }
     else { // potatoes: lobbed, bouncing, then rolling
       pr.x += pr.vx; pr.vy += 0.13; pr.y += pr.vy;
       const floor = GROUND * TS - pr.h;
@@ -834,10 +988,33 @@ function tickBoss() {
 // a right answer sends the very thing that hit the pig (fireball / potato, or an egg after a touch) back at the boss
 function sendBack() {
   const B = R.boss, p = R.player;
-  B.returns.push({ kind: B.lastHit === 'fire' || B.lastHit === 'potato' ? B.lastHit : 'egg', x0: p.x + p.w / 2, y0: p.y + 6, x: p.x + p.w / 2, y: p.y + 6, t: 0, dur: 34 });
+  B.returns.push({ kind: ['fire', 'potato', 'feather'].includes(B.lastHit) ? B.lastHit : B.lastHit === 'bolt' ? 'orb' : 'egg', x0: p.x + p.w / 2, y0: p.y + 6, x: p.x + p.w / 2, y: p.y + 6, t: 0, dur: 34 });
   SFX.lob(); popup(tr('boss_back'), p.x - 24, p.y - 22, '#ffd23f');
 }
+// the Thunderbird (World 3): lightning that strikes where the pig stood (a warning shows on the floor first), and aimed storm feathers
+function stormShoot() {
+  const B = R.boss, p = R.player, lv = bossRage(), spd = save.difficulty === 'hard' ? 0.35 : 0.25, hard = save.difficulty === 'hard';
+  const after = (t, fn) => B.queue.push({ t, fn });
+  const warn = B.rage ? 32 : 44;
+  const bolt = x => { B.projs.push({ kind: 'bolt', x: clamp(x, 14, R.cols * TS - 14), y: 0, w: 14, h: GROUND * TS, warn, strike: 14, t: 0 }); };
+  const feather = (vyFix, vxMul = 1) => {
+    const vx = -(1.35 + spd * B.dmg) * vxMul, y0 = B.y + 8, px = p.x + p.w / 2, py = p.y + p.h / 2, ticks = Math.max(12, (B.x - px) / -vx);
+    const vy = vyFix ?? clamp((py - y0) / ticks, -1.1, 1.1);
+    B.projs.push({ kind: 'feather', x: B.x - 8, y: y0, w: 12, h: 6, vx, vy, t: 0 }); SFX.fire();
+  };
+  if (B.windKind === 0) {   // lightning
+    bolt(p.x + p.w / 2);
+    if (B.rage && lv.combo) { after(26, () => bolt(p.x + p.w / 2)); if (lv.aim) after(52, () => bolt(p.x + p.w / 2 + (p.face > 0 ? 30 : -30))); }
+    else if (B.dmg >= 2) after(14, () => bolt(p.x + p.w / 2 + (B.rng() < 0.5 ? -40 : 40)));
+  } else {   // feathers
+    feather();
+    if (B.rage && lv.combo) { feather(-0.5, 0.9); feather(0.5, 1.1); if (lv.aim) after(34, () => feather()); }
+    else if (B.dmg >= 2) after(16, () => feather());
+  }
+  B.shotT = Math.max(60, (hard ? 150 : 190) - 26 * B.dmg) + Math.floor(B.rng() * 40);
+}
 function bossShoot() {
+  if (R.boss.kind === 'storm') { stormShoot(); return; }
   const B = R.boss, p = R.player, fried = B.kind === 'fried';
   const spd = save.difficulty === 'hard' ? 0.35 : 0.25, lv = bossRage();
   const fire = (y, vx, vy = 0) => { B.projs.push({ kind: 'fire', x: B.x - 8, y, w: 11, h: 8, vx, vy, t: 0 }); SFX.fire(); };
@@ -888,7 +1065,7 @@ function openBossQuiz() {
 }
 function bossHurt(src) { // a correct answer or an egg: the boss takes one hit
   const B = R.boss; if (!B || B.phase !== 'fight') return;
-  B.dmg++; B.projs = []; B.queue = []; B.wind = 0; B.shake = 30; SFX.splat();
+  B.dmg++; B.projs = []; B.queue = []; B.wind = 0; B.shake = 30; SFX.splat(); addShake(6); hitStop(4); sparkle(B.x + B.w / 2, B.y + B.h / 2, ['#fff', '#ffd23f', '#ff8fb1'], 18, 2.6, 5); ring(B.x + B.w / 2, B.y + B.h / 2, '#fff', 40);
   spark(B.x + B.w / 2, B.y + 10, ['#fffaf0', '#ffd23f', '#ff6b00'], 14, 1.8);
   if (B.dmg >= (B.maxHp || bossHp())) { B.phase = 'dying'; B.t = 0; popup(tr('boss_win'), B.x - 60, B.y - 20, '#ffd23f'); }
   else if (B.dmg === (B.maxHp || bossHp()) - 1) {   // one life left: the boss is furious
@@ -904,7 +1081,7 @@ function bossLost() {
 function botBoss() {
   const p = R.player, B = R.boss, out = { left: false, right: false, jump: false, hold: true };
   const cx = p.x + p.w / 2;
-  for (const pr of B.projs) { const dx = cx - pr.x; if (dx > -4 && dx < 34 && p.onGround && (pr.kind === 'potato' || pr.y > GROUND * TS - 16)) out.jump = true; }
+  for (const pr of B.projs) { if (pr.kind === 'bolt') continue; const dx = cx - pr.x; if (dx > -4 && dx < 34 && p.onGround && (pr.kind === 'potato' || pr.y > GROUND * TS - 16)) out.jump = true; }
   if (B.phase === 'fight' && cx < 60) out.right = true; // walk into the boss so a question is asked
   else if (B.phase === 'fight') out.right = B.t % 200 < 150;
   return out;
@@ -932,15 +1109,20 @@ function tickLevel() {
     if (R.t % 3 === 0) spark(p.x + 4 + Math.random() * 4, p.y + (R.jetDir > 0 ? 0 : 14), ['#82c91e', '#a9e34b', '#69db7c'], 2, 0.6);
   }
   for (const [k, v] of R.bumps) { if (v <= 1) R.bumps.delete(k); else R.bumps.set(k, v - 1); }
-  for (const q of R.parts) { q.x += q.vx; q.y += q.vy; q.vy += 0.06; q.life--; }
+  for (const q of R.parts) { q.x += q.vx; q.y += q.vy; q.vy += q.g ?? 0.06; if (q.drag) q.vx *= q.drag; q.life--; }
   R.parts = R.parts.filter(q => q.life > 0);
+  for (const r of R.rings) { r.t++; r.r += (r.max - r.r) * 0.2; }
+  R.rings = R.rings.filter(r => r.t < 16);
+  if (R.comboT > 0) R.comboT--;
+  p.sqx += (1 - p.sqx) * 0.22; p.sqy += (1 - p.sqy) * 0.22;   // squash and stretch settle back
   for (const q of R.pops) q.t++;
   R.pops = R.pops.filter(q => q.t < 70);
 
   if (R.finish) { R.finish.t++; if (R.finish.t === 100) beginChallenge(); camFollow(); return; }
+  if (R.bridges.length) updateBridges();
 
-  // the clock (it stops in the boss arena, so boss questions are never rushed)
-  if (!R.boss) {
+  // the clock (it stops in the boss arena, so boss questions are never rushed, and in the secret rainbow slide)
+  if (!R.boss && !R.slide) {
     R.timeLeft--;
     const sl = Math.ceil(R.timeLeft / 60);
     if (sl !== R.lastSec) { R.lastSec = sl; if (sl <= 10 && sl > 0) SFX.tick(); }
@@ -958,11 +1140,16 @@ function tickLevel() {
   // jetpack (fart box): you steer it. Up / W / Space / the jump button climb, Down / S / the down button dive, nothing = hover.
   // (the test bot just walks: it has no idea how to fly)
   const jet = R.fartT > 0 && !bot;
-  const tgt = (Rt ? 1 : 0) - (L ? 1 : 0), ax = p.onGround || jet ? 0.28 : 0.2;
+  const tgt = R.slide ? 0 : (Rt ? 1 : 0) - (L ? 1 : 0), ax = p.onGround || jet ? 0.32 : 0.23;
   if (tgt) { if (Math.sign(p.vx) !== tgt) p.vx += tgt * ax; p.vx += tgt * ax; p.face = tgt; }
-  else { p.vx *= p.onGround || jet ? 0.78 : 0.96; if (Math.abs(p.vx) < 0.05) p.vx = 0; }
+  else if (!R.slide) { p.vx *= p.onGround || jet ? 0.78 : 0.96; if (Math.abs(p.vx) < 0.05) p.vx = 0; }
   const maxSpd = MAXV + (R.carT > 0 ? 1.1 : 0) + (jet ? 0.3 : 0);
   p.vx = clamp(p.vx, -maxSpd, maxSpd);
+  if (R.slide) {   // on the rainbow slide the pig runs by itself: left / right only steer a little (a bounce off the dots stuns it for a moment)
+    const sl = R.slide;
+    if (sl.stun > 0) { sl.stun--; p.vx *= 0.93; }
+    else { p.vx += (SLIDE_V + (Rt ? 0.5 : 0) - (L ? 0.8 : 0) - p.vx) * 0.12; p.face = 1; }
+  }
 
   p.coyote = p.onGround ? 6 : p.coyote - 1;
   if (jumpBuf > 0) jumpBuf--;
@@ -972,8 +1159,8 @@ function tickLevel() {
     p.vy += (R.jetDir * 2.1 - p.vy) * 0.16;                  // gravity is off: ease toward the wanted climb / dive speed
   } else {
     R.jetDir = 0;
-    if (jumpBuf > 0 && p.coyote > 0) { p.vy = -(JUMPV + (R.springT > 0 ? 1.4 : 0)); p.onGround = false; p.coyote = 0; jumpBuf = 0; SFX.jump(); }
-    if (!jh && p.vy < -2.4) p.vy = -2.4;
+    if (jumpBuf > 0 && p.coyote > 0) { p.vy = -(JUMPV + (R.springT > 0 ? 1.4 : 0) + (R.slide ? 2.6 : 0)); p.onGround = false; p.coyote = 0; jumpBuf = 0; SFX.jump(); p.sqx = 0.82; p.sqy = 1.22; puff(p.x + p.w / 2, p.y + p.h, 3); }   // (the slide's jump is a big hop over the dots)
+    if (!jh && p.vy < -2.4 && !R.slide) p.vy = -2.4;
     p.vy = Math.min(p.vy + GRAV, 6);
   }
 
@@ -994,6 +1181,7 @@ function tickLevel() {
     }
   }
   // vertical
+  const wasGround = p.onGround, preVy = p.vy;
   p.y += p.vy; p.onGround = false;
   const c0 = Math.floor(p.x / TS), c1 = Math.floor((p.x + p.w - 0.01) / TS);
   if (p.vy > 0) {
@@ -1006,20 +1194,34 @@ function tickLevel() {
     const ty = Math.floor(p.y / TS);
     for (let tx = c0; tx <= c1; tx++) if (solidAt(tx, ty)) { p.y = (ty + 1) * TS; p.vy = 0; bumpTile(tx, ty); break; }
   }
+  if (!wasGround && p.onGround && preVy > 1.4 && !jet) landFx(p, preVy);
+  if (p.onGround) {   // footsteps and a little dust while running; speed lines when going flat out
+    const sp = Math.abs(p.vx);
+    if (sp > 0.9) { R.stepT += sp; if (R.stepT > 22) { R.stepT = 0; SFX.step(); if (sp > 1.5) puff(p.x + p.w / 2 - p.face * 3, p.y + p.h, 1, -p.face); } }
+    if (sp > 1.85 && R.t % 3 === 0) R.parts.push({ x: p.x + (p.face > 0 ? -3 : p.w + 3), y: p.y + 3 + rnd01() * (p.h - 6), vx: -p.face * 0.5, vy: 0, g: 0, life: 9, col: 'rgba(255,255,255,.55)', kind: 'line', size: 6, fade: 1 });
+  }
   if (jet) { const top = CAMY - EYW + 4; if (p.y < top) { p.y = top; if (p.vy < 0) p.vy = 0; } }   // stay on screen
   if (scene !== 'level') return;
   if (p.y > (R.lava ? GROUND * TS + 14 : ROWS * TS + 24)) respawn();   // fell in a pit (in the Lava Realm: into the lava)
 
   // checkpoints
-  for (const cx of R.d.checkpoints) if (p.x > cx && !R.checkOn.has(cx)) { R.checkOn.add(cx); R.checkX = cx; SFX.star(); popup(tr('checkpoint'), cx, GROUND * TS - 44, '#4dabf7'); }
+  for (const cx of R.d.checkpoints) if (p.x > cx && !R.checkOn.has(cx)) { R.checkOn.add(cx); R.checkX = cx; SFX.star(); popup(tr('checkpoint'), cx, GROUND * TS - 44, '#4dabf7'); sparkle(cx + 4, GROUND * TS - 30, ['#4dabf7', '#a5d8ff', '#fff'], 14, 2.2, 5); ring(cx + 4, GROUND * TS - 28, '#4dabf7', 36); addShake(1.2); }
 
   // enemies: stomp them from above (spiky ones can't be stomped); touching costs 5 seconds
   for (const e of R.enemies) {
     if (!e.alive) continue;
+    if (e.type === 'dots') {   // an angry group of dots: touching it starts the counting question (nice ones are harmless)
+      if (e.cd > 0) e.cd--;
+      else if (!e.nice && p.x < e.x + e.w && p.x + p.w > e.x && p.y + p.h > e.y + 4) { touchDots(e); return; }
+      continue;
+    }
     if (p.x < e.x + e.w && p.x + p.w > e.x && p.y < e.y + e.h && p.y + p.h > e.y) {
       if (R.carT > 0) { killFoe(e, 'star'); p.vx = p.face * 1.2; continue; }
       if (R.star > 0) killFoe(e, 'star');
-      else if (!NOSTOMP.has(e.type) && p.vy > 0.4 && p.y + p.h - e.y < 11) { p.vy = -4.4; killFoe(e, 'stomp'); }
+      else if (!NOSTOMP.has(e.type) && p.vy > 0.4 && p.y + p.h - e.y < 11) {
+        p.vy = -4.4; R.chain++; p.sqx = 1.25; p.sqy = 0.8; killFoe(e, 'stomp');
+        if (R.chain > 1) { R.coins += R.chain - 1; popup(`x${R.chain}  +${R.chain - 1}`, e.x - 6, e.y - 22, '#fff3a8'); SFX.coin(Math.min(R.chain, 9)); }   // chain stomps without touching the ground pay extra
+      }
       else hurtPlayer(e.x + e.w / 2);
     }
   }
@@ -1028,8 +1230,10 @@ function tickLevel() {
   for (const c of R.coinsList) {
     if (c.got) continue;
     if (mag) { const dx = (p.x + p.w / 2) - c.x, dy = (p.y + p.h / 2) - c.y, d = Math.hypot(dx, dy) || 1; if (d < 120) { c.x += dx / d * 2.2; c.y += dy / d * 2.2; } }
-    if (Math.abs(c.x - (p.x + p.w / 2)) < (mag ? 18 : 10) && Math.abs(c.y - (p.y + p.h / 2)) < (mag ? 18 : 12)) { c.got = true; R.coins++; SFX.coin(); spark(c.x, c.y, ['#ffd23f', '#fff3a8'], 5, 1); }
+    if (Math.abs(c.x - (p.x + p.w / 2)) < (mag ? 18 : 10) && Math.abs(c.y - (p.y + p.h / 2)) < (mag ? 18 : 12)) { c.got = true; R.coins++; coinFx(c.x, c.y); }
   }
+  // the secret door
+  if (R.door && !R.door.used && !R.slide && p.x + p.w > R.door.x + 3 && p.x < R.door.x + TS - 3) { startSlide(); return; }
   // number bubbles
   for (const b of R.bubbles) {
     if (b.taken) continue;
@@ -1040,38 +1244,42 @@ function tickLevel() {
   }
   // goal gate
   const fx = R.d.flagX;
-  if (p.x + p.w > fx - 6 && p.x < fx + 6) {
+  if (R.slide) { if (p.x + p.w > fx) { leaveSlide(); return; } }   // the end of the slide
+  else if (p.x + p.w > fx - 6 && p.x < fx + 6) {
     if (R.next >= R.spec.targets.length) {
-      R.finish = { t: 0 }; stopBgm(); SFX.flag(); burstUI(UW / 2, 200, 60); p.vx = 0;
+      R.finish = { t: 0 }; stopBgm(); SFX.flag(); burstUI(UW / 2, 200, 60); p.vx = 0; addShake(5); sparkle(fx, GROUND * TS - 40, ['#ffd23f', '#fff', '#ff8fb1', '#7be0ff'], 30, 3, 5); ring(fx, GROUND * TS - 30, '#ffd23f', 60);
     } else if (R.cool <= 0) { R.cool = 70; SFX.bad(); popup(tr('need_first', { n: R.spec.targets[R.next] }), fx - 40, 140, '#ff8fb1'); }
   }
   camFollow();
-  if (R.t % 30 === 0) hudEl.textContent = `${tr('find')} ${R.spec.targets[R.next] ?? ''} · ${fmtTime(R.timeLeft)}`;
+  if (R.t % 30 === 0) hudEl.textContent = R.slide ? tr('slide_title') : `${tr('find')} ${R.spec.targets[R.next] ?? ''} · ${fmtTime(R.timeLeft)}`;
 }
 
 // R.cam is the world x at the left edge of the 960x544 design area; the view reaches EXW pixels further to each side,
 // so the camera stays inside [EXW, cols*TS - LW - EXW] and the view never goes past either end of the level.
 const camRange = () => { const lo = EXW; return [lo, Math.max(lo, R.cols * TS - LW - EXW)]; };
 function camFollow() {
-  const p = R.player, [lo, hi] = camRange(), want = R.boss ? (lo + hi) / 2 : clamp(p.x - 120 + EXW, lo, hi);
+  const p = R.player, [lo, hi] = camRange();
+  R.look += ((R.boss || R.slide ? 0 : clamp(p.vx, -MAXV, MAXV) * 14) - R.look) * 0.04;   // the camera leads a little in the direction of travel
+  const want = R.boss ? (lo + hi) / 2 : clamp(p.x - 120 + EXW + R.look, lo, hi);
   R.cam += (want - R.cam) * 0.14;
   if (Math.abs(want - R.cam) < 0.3) R.cam = want;
 }
 function respawn() {
-  const p = R.player; p.x = R.checkX; p.y = GROUND * TS - p.h; p.vx = p.vy = 0; p.onGround = true; R.invuln = 70;
-  SFX.bad(); popup(tr('oops'), p.x, 150, '#ff8fb1'); spark(p.x, p.y, ['#fff', '#4dabf7'], 14);
+  const p = R.player; p.x = R.checkX; p.y = GROUND * TS - p.h; p.vx = p.vy = 0; p.onGround = true; R.invuln = 70; R.chain = 0;
+  SFX.fall(); addShake(2); FX.vig = 0.5; sparkle(p.x + 5, p.y + 8, ['#fff', '#4dabf7'], 8, 1.6); popup(tr('oops'), p.x, 150, '#ff8fb1'); spark(p.x, p.y, ['#fff', '#4dabf7'], 14);
 }
 function touchBubble(b) {
   const want = R.spec.targets[R.next];
   if (R.next < R.spec.targets.length && b.n === want) {
     for (const o of R.bubbles) if (o.n === want) o.taken = true;
     R.next++; SFX.pick(); speak(b.n); spark(b.x, b.y, ['#ffd23f', '#fff', '#ff8fb1'], 14, 1.6);
+    sparkle(b.x, b.y, ['#ffd23f', '#fff', '#ff8fb1', '#7be0ff'], 14, 2.4, 5); ring(b.x, b.y, '#ffd23f', 40); ring(b.x, b.y, '#fff', 26); addShake(1.8); hitStop(2);
     popup(`${b.n} \u00b7 ${word(b.n)}`, b.x - 20, b.y - 20, '#ffd23f');
     if (R.next === R.spec.targets.length) later(500, () => { if (R && scene === 'level') popup(tr('all_found'), R.player.x - 60, 130, '#51cf66'); });
   } else if (b.decoy && !R.player.onGround) {
     b.wob = 14; // brushing past a wrong number in mid-air (jumping over a hole...) is harmless and silent
   } else if (R.cool <= 0) {
-    R.cool = 45; b.wob = 24; SFX.bad(); const w = R.spec.targets[R.next];
+    R.cool = 45; b.wob = 24; SFX.nope(); addShake(0.8); puff(b.x, b.y, 3); const w = R.spec.targets[R.next];
     if (w !== undefined) popup(tr('not_yet', { n: w }), b.x - 30, b.y - 26, '#ff8fb1');
   }
 }
@@ -1081,17 +1289,81 @@ function smashBrick(tx, ty) {
   const x = tx * TS + TS / 2, y = ty * TS + TS / 2;
   spark(x, y, ['#c97a4b', '#8b5a2b', '#fff3e0'], 10, 1.6);
   for (let i = 0; i < 7; i++) R.parts.push({ x, y, vx: (Math.random() - 0.5) * 3.2, vy: -Math.random() * 2.4, life: 18 + Math.floor(Math.random() * 16), col: i % 2 ? '#a65e2e' : '#d4a574' });
-  R.hammerSwing = 18;
+  R.hammerSwing = 18; addShake(2.6); hitStop(2); ring(x, y, '#ffa94d', 24);
   SFX.brickBreak();
   return true;
 }
 function bumpTile(tx, ty) {
   const t = R.grid[ty][tx];
-  if (t === T.QBLOCK) { R.grid[ty][tx] = T.USED; R.bumps.set(ty * 10000 + tx, 10); SFX.bump(); openBlockQuiz(tx, ty); }
+  if (t === T.QBLOCK) { R.grid[ty][tx] = T.USED; R.bumps.set(ty * 10000 + tx, 10); SFX.bump(); addShake(1.4); sparkle(tx * TS + 8, ty * TS + 8, ['#ffd23f', '#fff', '#ffa94d'], 8, 1.6); puff(tx * TS + 8, ty * TS + 16, 3); openBlockQuiz(tx, ty); }
   else if (t === T.BRICK) {
     if (smashBrick(tx, ty)) return;
-    R.bumps.set(ty * 10000 + tx, 10); SFX.bump();
-  }
+    R.bumps.set(ty * 10000 + tx, 10); SFX.bump(); addShake(0.9); puff(tx * TS + 8, ty * TS + 16, 2);
+  } else if (t === T.TARGET) { R.bumps.set(ty * 10000 + tx, 10); SFX.bump(); addShake(0.9); popup(tr('secret_hint'), tx * TS - 60, ty * TS - 24, '#ff8fb1'); }
+}
+// ---------------- the secret rainbow slide ----------------
+// The pig slides along a long rainbow by itself (left / right steer a little), collecting coins and hopping over groups of evil dots.
+// Touching a group asks "how many?" - 20 seconds to answer. Right: they all turn nice and smile (+1 coin each). Wrong or too slow: they
+// stay angry and the pig bounces back (a few coins fall out of its pocket); it can try again. The level clock is paused meanwhile.
+const SLIDE_V = 2.05, DOTS_LIMIT = 20 * 60;
+const SLIDE_KEEP = ['d', 'cols', 'grid', 'bubbles', 'coinsList', 'enemies', 'bridges', 'items', 'shots', 'bumps', 'checkX', 'checkOn'];
+function startSlide() {
+  if (!R || R.slide || R.boss) return;
+  const sd = buildSlide(R.spec, R.runSeed), keep = { cam: R.cam, player: { ...R.player } };
+  for (const k of SLIDE_KEEP) keep[k] = R[k];
+  R.parent = keep; R.slide = { calmed: 0, total: sd.enemies.length, coins0: R.coins, stun: 0 };
+  if (R.door) R.door.used = true;
+  R.d = sd; R.cols = sd.cols; R.grid = sd.grid.map(r => r.slice()); R.bubbles = []; R.coinsList = sd.coins.map(c => ({ ...c })); R.enemies = sd.enemies.map(e => ({ ...e, cd: 0 }));
+  R.bridges = []; R.items = []; R.shots = []; R.bumps = new Map(); R.checkX = 2 * TS; R.checkOn = new Set(); R.parts = []; R.pops = [];
+  R.fartT = 0; R.carT = 0; R.jetDir = 0;
+  const p = R.player; p.x = 2 * TS; p.y = GROUND * TS - p.h; p.vx = 0; p.vy = 0; p.onGround = true; p.face = 1; p.coyote = 0;
+  R.cam = EXW; R.invuln = 0; R.banner = 0; jumpBuf = 0; QZ = null;
+  SFX.slideStart(); addShake(3.5); burstUI(UW / 2, 250, 40); popup(tr('slide_title'), 40, 90, '#ffd23f'); R.rings = [];
+  hudEl.textContent = tr('slide_title');
+}
+function leaveSlide() {
+  const sl = R.slide, pr = R.parent; if (!sl) return;
+  const gained = Math.max(0, R.coins - sl.coins0);
+  for (const k of SLIDE_KEEP) R[k] = pr[k];
+  R.cam = pr.cam; R.slide = null; R.parent = null; R.parts = []; R.shots = []; R.pops = [];
+  const p = R.player; Object.assign(p, pr.player, { vx: 0, vy: 0, onGround: true, coyote: 0 });
+  p.x = R.door.x + 2; p.y = GROUND * TS - p.h; R.invuln = 60; jumpBuf = 0;
+  updateBridges(true);
+  SFX.star(); SFX.bridgeOpen(); addShake(2.5); R.rings = []; burstUI(UW / 2, 250, 30); popup(tr('slide_done', { n: gained }), p.x - 60, p.y - 40, '#ffd23f');
+  hudEl.textContent = `${tr('find')} ${R.spec.targets[R.next] ?? ''} · ${fmtTime(R.timeLeft)}`;
+}
+function touchDots(e) {
+  e.tries = (e.tries || 0) + 1; e.cd = 30;
+  const rng = mulberry32(((R.runSeed * 131 + Math.floor(e.x) * 7 + e.tries * 977) ^ 0xd075) >>> 0);
+  const q = genQuestion('count', [e.n, e.n], rng, { difficulty: save.difficulty, countCap: 20 });
+  QZ = makeChoice(q, ok => { QZ = null; setScene('level'); if (ok) turnNice(e); else bounceBack(e); }, 'dots');
+  QZ.limit = DOTS_LIMIT; QZ.dots = e;
+  R.player.vx = 0; SFX.dotsAlert(); addShake(2);
+  setScene('quiz'); readSoon(QZ);
+}
+function turnNice(e) {
+  e.nice = true; R.slide.calmed++; R.coins++; SFX.nice(e.n); addShake(2); hitStop(2);
+  spark(e.x + e.w / 2, e.y + e.h / 2, ['#ffd23f', '#ff8fb1', '#7be0ff', '#a6f07a', '#fff'], 22, 1.8);
+  sparkle(e.x + e.w / 2, e.y + e.h / 2, ['#ffd23f', '#ff8fb1', '#7be0ff', '#a6f07a', '#fff'], 16, 2.4, 5); ring(e.x + e.w / 2, e.y + e.h / 2, '#ffd23f', 44);
+  popup(tr('dots_nice'), e.x - 20, e.y - 14, '#ffd23f');
+}
+function bounceBack(e) {
+  const p = R.player, sl = R.slide, lose = Math.min(3, Math.max(0, R.coins - sl.coins0));
+  R.coins -= lose; sl.stun = 38; e.cd = 40;
+  p.x = Math.min(p.x, e.x - p.w - 2); p.vx = -3.4; p.vy = -3.6; p.onGround = false;
+  for (let i = 0; i < lose; i++) R.parts.push({ x: p.x + 5, y: p.y + 4, vx: (Math.random() - 0.5) * 2.4, vy: -1.5 - Math.random(), life: 36, col: '#ffd23f' });
+  SFX.boing(); addShake(4); FX.vig = 0.4; popup(lose ? `-${lose}  ${tr('dots_oops')}` : tr('dots_oops'), p.x - 40, p.y - 24, '#ff8fb1');
+}
+
+// ---------------- the secret: a target block + a rainbow door ----------------
+// A shuriken star that hits the target block makes a rainbow door appear next to it. (The ? block just before it always holds the flower.)
+function hitTarget(tx, ty) {
+  if (!R || R.slide || R.door) return;
+  R.grid[ty][tx] = T.USED; R.bumps.set(ty * 10000 + tx, 10);
+  R.door = { x: (tx + 1) * TS, used: false };
+  SFX.secret(); addShake(3); hitStop(3); ring(tx * TS + 8, ty * TS + 8, '#ffd23f', 40);
+  spark(tx * TS + 8, ty * TS + 8, ['#ff6b6b', '#ffe066', '#69db7c', '#4dabf7', '#9775fa', '#fff'], 18, 1.8); sparkle((tx + 1) * TS + 8, GROUND * TS - 14, ['#ff6b6b', '#ffe066', '#69db7c', '#4dabf7', '#9775fa', '#fff'], 16, 2, 5);
+  popup(tr('secret_open'), tx * TS - 30, ty * TS - 30, '#ffd23f');
 }
 function fmtTime(ticks) { const s = Math.max(0, Math.ceil(ticks / 60)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 
@@ -1130,9 +1402,11 @@ function openBlockQuiz(tx, ty) {
   const q = freshQuestion(kind, rng);
   QZ = makeChoice(q, () => {
     QZ = null; R.coins += 3; popup(tr('plus3'), R.player.x - 20, R.player.y - 30, '#ffd23f'); SFX.coin(); setScene('level');
-    spawnItem(pickPowerKind(), tx, ty); R.bumps.set(ty * 10000 + tx, 10);
+    const sec = R.d.secret, sure = sec && sec.flowerAt === tx && ty === 10;   // the ? block before the target block always gives the flower
+    spawnItem(sure ? 'flower' : pickPowerKind(), tx, ty); R.bumps.set(ty * 10000 + tx, 10);
+    if (sure && !R.door) popup(tr('secret_hint'), R.player.x - 60, R.player.y - 50, '#ff8fb1');
   }, 'bonus');
-  setScene('quiz'); readSoon(QZ);
+  SFX.whoosh(); setScene('quiz'); readSoon(QZ);
 }
 function answerChoice(idx) {
   const z = QZ; if (!z || z.type !== 'choice' || z.state !== 'ask' || z.wrong.includes(idx) || z.used.has(idx) || idx < 0 || idx >= z.q.choices.length) return;
@@ -1145,8 +1419,10 @@ function answerChoice(idx) {
       logAnswer(q.kind, qNumber(q), ms, !z.wrong.length && !z.missed, z.wrong.length + 1);
     } else SFX.pick();
   } else {
-    stats.mistakes++; SFX.bad();
-    if (z.tag === 'boss') { // one try only: the right answer is shown and a heart is lost
+    if (z.tag !== 'dots') stats.mistakes++;   // (a wrong count on the rainbow slide never costs stars)
+    SFX.bad();
+    if (z.tag === 'dots') { z.state = 'miss'; z.t = 0; z.missed = true; z.wrongPick = idx; logAnswer(q.kind, qNumber(q), ms, false, 1); }   // one try; the group stays angry
+    else if (z.tag === 'boss') { // one try only: the right answer is shown and a heart is lost
       z.state = 'miss'; z.t = 0; z.missed = true; z.wrongPick = idx; R.hearts--; R.flash = 16;
       logAnswer(q.kind, qNumber(q), ms, false, 1);
     } else {
@@ -1182,8 +1458,7 @@ function skipQuiz() {
   if (tag === 'round' && C) {
     const r = C.rounds[C.i];
     if (r.kind === 'trace') {
-      let num, guard = 0;
-      do { num = R.spec.range[0] + Math.floor(C.rng() * (R.spec.range[1] - R.spec.range[0] + 1)); } while ((C.used.has(num) || R.prevSigs.has('trace:' + num)) && guard++ < 30);
+      const num = traceNumber();
       C.used.add(num); remember('trace:' + num);
       QZ = makeTrace(num, done);
     } else QZ = makeChoice(freshQuestion(r.kind, C.rng), done, 'round');
@@ -1245,6 +1520,13 @@ function traceWin(z) {
 function clearTrace(z) { z.ink.getContext('2d').clearRect(0, 0, GW, GH); z.msg = ''; z.clearAt = 0; z.partial = false; }
 function solveTrace(z) { const c = z.ink.getContext('2d'); c.clearRect(0, 0, GW, GH); c.drawImage(z.glyph, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#ff5a6e'; c.fillRect(0, 0, GW, GH); c.globalCompositeOperation = 'source-over'; traceWin(z); }
 
+// the number to trace: inside the level's range, on its step (counting by 5s / 10s), never three digits (100 is too wide to trace)
+function traceNumber() {
+  const sp = R.spec, step = sp.step || 1, hi = Math.min(sp.range[1], 99), cnt = Math.floor((hi - sp.range[0]) / step) + 1;
+  let n, guard = 0;
+  do { n = sp.range[0] + step * Math.floor(C.rng() * cnt); } while ((C.used.has(n) || R.prevSigs.has('trace:' + n)) && guard++ < 30);
+  return n;
+}
 // challenge flow (the clock is paused here, so writing never feels rushed)
 function beginChallenge(opts = {}) {
   const spec = R.spec, rng = mulberry32((R.runSeed * 101 + 7) >>> 0), used = new Set();
@@ -1257,9 +1539,7 @@ const afterChallenge = () => { if (R.spec.boss) enterBoss(); else finishLevel();
 function startRound() {
   const spec = R.spec, r = C.rounds[C.i], done = () => { QZ = null; C.i++; if (C.i >= C.rounds.length) afterChallenge(); else startRound(); };
   if (r.kind === 'trace') {
-    let n, guard = 0;
-    if (C.forceN && C.i === 0) n = C.forceN;
-    else do { n = spec.range[0] + Math.floor(C.rng() * (spec.range[1] - spec.range[0] + 1)); } while ((C.used.has(n) || R.prevSigs.has('trace:' + n)) && guard++ < 30);
+    const n = C.forceN && C.i === 0 ? C.forceN : traceNumber();
     C.used.add(n); remember('trace:' + n); QZ = makeTrace(n, done);
   } else QZ = makeChoice(freshQuestion(r.kind, C.rng), done, 'round');
   readSoon(QZ);
@@ -1273,16 +1553,16 @@ function finishLevel() {
   save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, id + 1)); save.coins += R.coins;
   if (boss) { save.bossDone = save.bossDone || {}; save.bossDone[boss] = true; }
   persist();
-  // the last level of a world ends the world: "World cleared" (World 1 also unlocks World 2)
+  // the last level of a world ends the world: "World cleared" (and every world but the last opens the next one)
   const worldEnd = id % LEVELS_PER_WORLD === 0;
-  resultInfo = { id, stars, coins: R.coins, idx: R.idx, bonus, secs, boss, worldEnd, world: R.spec.world, newWorld: worldEnd && R.spec.world === 1, gameEnd: id >= LEVELS.length, firstClear };
+  resultInfo = { id, stars, coins: R.coins, idx: R.idx, bonus, secs, boss, worldEnd, world: R.spec.world, newWorld: worldEnd && R.spec.world < WORLDS, gameEnd: id >= LEVELS.length, firstClear };
   // happy victory fanfare, then the calm map music comes back
   setScene('result'); stopBgm(); SFX.victory(); burstUI(UW / 2, 160, 70);
   const sc = scene; later(3400, () => { if (scene === sc && bgm.name === null) playBgm(bgmName('map')); });
 }
 function resultNext() {
   if (!resultInfo) return;
-  if (resultInfo.newWorld) { enterMap(2); return; }
+  if (resultInfo.newWorld) { enterMap(resultInfo.world + 1); return; }
   if (resultInfo.worldEnd) { enterMap(resultInfo.world); return; }
   if (resultInfo.idx + 1 < LEVELS.length) startLevel(resultInfo.idx + 1); else enterMap();
 }
@@ -1302,14 +1582,19 @@ function update() {
   tickAmb();
   for (const q of confetti) { q.x += q.vx; q.y += q.vy; q.vy += 0.25; q.life--; }
   for (let i = confetti.length - 1; i >= 0; i--) if (confetti[i].life <= 0) confetti.splice(i, 1);
+  FX.shake *= 0.85; if (FX.shake < 0.12) FX.shake = 0; if (FX.vig > 0) FX.vig = Math.max(0, FX.vig - 0.025);
+  if (R) { FX.coinDisp += (R.coins - FX.coinDisp) * 0.3; if (Math.abs(R.coins - FX.coinDisp) < 0.5) FX.coinDisp = R.coins; if (R.coins > FX.lastCoins) FX.coinPop = 10; FX.lastCoins = R.coins; if (FX.coinPop > 0) FX.coinPop--; }
   if (bot) botScene();
-  if (scene === 'level') tickLevel();
+  if (scene === 'level') { if (FX.stop > 0) FX.stop--; else tickLevel(); }   // (a hit-stop freezes the world for a few ticks)
   else if ((scene === 'quiz' || scene === 'challenge') && QZ) {
     QZ.t++;
     if (QZ.shake) { QZ.shake.t--; if (QZ.shake.t <= 0) QZ.shake = null; }
     if (QZ.type === 'trace' && QZ.clearAt && QZ.t >= QZ.clearAt && QZ.state === 'ask') clearTrace(QZ);
     // a pause between the digits of a two-digit number: nudge the child to keep going
     if (QZ.type === 'trace' && QZ.partial && !QZ.drawing && !QZ.msg && QZ.state === 'ask' && QZ.t - QZ.lastUp > 100) QZ.msg = tr('keep_going');
+    // the rainbow slide's counting question: 20 seconds, then the dots win this round
+    if (QZ.tag === 'dots' && QZ.state === 'ask' && QZ.t >= QZ.limit) { QZ.state = 'miss'; QZ.t = 0; QZ.missed = true; QZ.wrongPick = -1; SFX.bad(); logAnswer(QZ.q.kind, qNumber(QZ.q), QZ.limit * 1000 / 60, false, 1); }
+    else if (QZ.tag === 'dots' && QZ.state === 'ask' && QZ.limit - QZ.t <= 300 && (QZ.limit - QZ.t) % 60 === 0) SFX.tick();   // a tick for each of the last 5 seconds
     if (QZ.state === 'right' && QZ.t > 80) { const d = QZ.onDone; d(true); }
     else if (QZ.state === 'miss' && QZ.t > 130) { const d = QZ.onDone; d(false); }
   }
@@ -1353,7 +1638,7 @@ function numberBubble(x, y, n, r, wob = 0) {
   g.fillStyle = INK; g.beginPath(); g.arc(0, 0, r + 4, 0, 6.3); g.fill();
   g.fillStyle = BCOL[n % 5]; g.beginPath(); g.arc(0, 0, r, 0, 6.3); g.fill();
   g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(-r * 0.3, -r * 0.4, r * 0.35, r * 0.2, -0.6, 0, 6.3); g.fill();
-  txt(String(n), 0, 2, n > 9 ? r * 1.0 : r * 1.25, INK);
+  txt(String(n), 0, 2, n > 99 ? r * 0.8 : n > 9 ? r * 1.0 : r * 1.25, INK);
   g.restore();
 }
 function drawSpriteBig(img, cx, feet, sc, flip) {
@@ -1398,7 +1683,9 @@ function drawPlayerPip(cam) {
   const fr = !p.onGround ? art.pip.jump : Math.abs(p.vx) > 0.3 ? (Math.floor(R.t / 5) % 2 ? art.pip.run1 : art.pip.run2) : art.pip.idle;
   // drawPipComposite expects the foot line (it subtracts the sprite height itself)
   const cx = Math.round(p.x + p.w / 2 - cam), y = Math.round(p.y + p.h);
-  drawPipComposite(wg, art, fr, { ...pipLookOpts(p), cx, y });
+  if (Math.abs((p.sqx || 1) - 1) > 0.03 || Math.abs((p.sqy || 1) - 1) > 0.03) {   // squash and stretch around the feet
+    wg.save(); wg.translate(cx, y); wg.scale(p.sqx, p.sqy); drawPipComposite(wg, art, fr, { ...pipLookOpts(p), cx: 0, y: 0 }); wg.restore();
+  } else drawPipComposite(wg, art, fr, { ...pipLookOpts(p), cx, y });
 }
 function testDrawPipPowers() {
   const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48;
@@ -1424,12 +1711,13 @@ function drawBoss(cam) {
   const B = R.boss, frames = art.boss[B.kind];
   for (const b of B.baskets) if (b.ready) { const im = art.items.basket, bob = Math.round(Math.sin(R.t * 0.1 + b.x)); wg.drawImage(im, Math.round(b.x - cam - im.width / 2), Math.round(b.y - im.height + 1 + bob)); }
   for (const pr of B.projs) {
-    const im = pr.kind === 'fire' ? art.proj.fire[Math.floor(pr.t / 4) % 2] : art.proj.potato[Math.floor(pr.t / 5) % 2];
+    if (pr.kind === 'bolt') { drawStormBolt(wg, Math.round(pr.x - cam), GROUND * TS, pr.t, pr.warn, pr.strike); continue; }
+    const im = pr.kind === 'fire' ? art.proj.fire[Math.floor(pr.t / 4) % 2] : pr.kind === 'feather' ? art.proj.feather : art.proj.potato[Math.floor(pr.t / 5) % 2];
     wg.drawImage(im, Math.round(pr.x - cam + pr.w / 2 - im.width / 2), Math.round(pr.y + pr.h / 2 - im.height / 2));
   }
   for (const r of B.returns) {   // shots flying back at the boss (mirrored, spinning a little)
-    const im = r.kind === 'fire' ? art.proj.fire[Math.floor(r.t / 3) % 2] : r.kind === 'potato' ? art.proj.potato[Math.floor(r.t / 4) % 2] : art.proj.egg;
-    wg.save(); wg.translate(Math.round(r.x - cam), Math.round(r.y)); if (r.kind !== 'fire') wg.rotate(r.t * 0.35); else wg.scale(-1, 1);
+    const im = r.kind === 'fire' ? art.proj.fire[Math.floor(r.t / 3) % 2] : r.kind === 'potato' ? art.proj.potato[Math.floor(r.t / 4) % 2] : r.kind === 'feather' ? art.proj.feather : r.kind === 'orb' ? art.proj.orb : art.proj.egg;
+    wg.save(); wg.translate(Math.round(r.x - cam), Math.round(r.y)); if (r.kind !== 'fire' && r.kind !== 'feather') wg.rotate(r.t * 0.35); else wg.scale(-1, 1);
     wg.drawImage(im, -Math.round(im.width / 2), -Math.round(im.height / 2)); wg.restore();
   }
   const blink = B.phase === 'hurt' && Math.floor(B.hurtT / 4) % 2;
@@ -1447,7 +1735,7 @@ function drawLevel() {
   for (let tx = Math.max(3, tx0 - 3); tx <= Math.min(R.cols - 1, tx1 + 3); tx++) {
     if (R.grid[GROUND][tx] === T.GRASS && !R.grid[GROUND - 1][tx] && !R.grid[GROUND - 1][Math.min(R.cols - 1, tx + 1)] && (tx * 7 + 3) % 9 === 0 && tx * TS < R.d.flagX - 40) drawDecor(wg, th, tx * TS - cam, GROUND * TS, tx, R.t);
   }
-  drawCastle(wg, R.d.castleX - cam, GROUND * TS);
+  if (!R.slide) drawCastle(wg, R.d.castleX - cam, GROUND * TS);
   for (const cx of R.d.checkpoints) drawCheckpoint(wg, cx - cam, GROUND * TS, R.checkOn.has(cx));
   drawGoal(wg, R.d.flagX - cam, GROUND * TS, R.t);
   for (const it of R.items) if (it.state === 'rise') drawItem(it, cam);
@@ -1457,12 +1745,28 @@ function drawLevel() {
     if (t === T.PIPE) v = (ty > 0 && R.grid[ty - 1][tx] === T.PIPE ? 'b' : 't') + (tx > 0 && R.grid[ty][tx - 1] === T.PIPE ? 'r' : 'l');
     const img = th.tile(t, v, t === T.QBLOCK ? Math.floor(R.t / 22) % 2 : 0);
     const bt = R.bumps.get(ty * 10000 + tx), dy = bt ? -Math.round(Math.sin((bt / 10) * Math.PI) * 5) : 0;
+    const warn = t === T.BRIDGE && R.bridges.length && R.bridges.some(b => b.st === 'warn' && ty === b.row && tx >= b.x0 && tx <= b.x1);
+    if (warn) wg.globalAlpha = Math.floor(R.t / 4) % 2 ? 0.3 : 1;   // a closing bridge flickers
     wg.drawImage(img, tx * TS - cam, ty * TS + dy);
+    if (warn) wg.globalAlpha = 1;
   }
-  for (const c of R.coinsList) if (!c.got) drawCoin(wg, Math.round(c.x - cam), c.y, R.t);
+  for (const b of R.bridges) if (b.st === 'closed') {   // a closed bridge leaves a faint ghost of itself
+    wg.globalAlpha = 0.14 + Math.sin(R.t * 0.1) * 0.04; for (let tx = b.x0; tx <= b.x1; tx++) if (tx >= tx0 && tx <= tx1) wg.drawImage(th.tile(T.BRIDGE, '', 0), tx * TS - cam, b.row * TS);
+    wg.globalAlpha = 1;
+  }
+  if (R.door && !R.slide) drawSecretDoor(wg, R.door.x - cam, GROUND * TS, R.t, R.door.used);
+  for (let i = 0; i < R.coinsList.length; i++) {
+    const c = R.coinsList[i]; if (c.got) continue;
+    const cx = Math.round(c.x - cam); if (cx < -12 || cx > LW + EXW + 12) continue;
+    wg.globalAlpha = 0.12 + 0.05 * Math.sin(R.t * 0.1 + i); wg.fillStyle = '#ffd23f'; wg.beginPath(); wg.arc(cx, Math.round(c.y), 8, 0, 6.3); wg.fill(); wg.globalAlpha = 1;   // a soft glow
+    drawCoin(wg, cx, c.y, R.t);
+    const ph = (R.t + i * 17) % 110;   // an occasional glint
+    if (ph < 8) { const s = ph < 4 ? ph : 8 - ph, gx = cx + 3, gy = Math.round(c.y) - 4; wg.fillStyle = '#fff'; wg.fillRect(gx - s, gy, s * 2 + 1, 1); wg.fillRect(gx, gy - s, 1, s * 2 + 1); }
+  }
   for (const it of R.items) if (it.state !== 'rise') drawItem(it, cam);
   for (const e of R.enemies) {
-    const frames = art.foe[e.type], img = frames[Math.floor(e.t / (e.type === 'spike' ? 5 : 14)) % frames.length];
+    if (e.type === 'dots') { if (e.x - cam > -80 && e.x - cam < LW + EXW + 80) drawDotGroup(wg, e, cam, R.t); continue; }
+    const frames = art.foe[e.type], img = frames[Math.floor(e.t / (e.type === 'spike' || e.type === 'zap' ? 5 : e.type === 'hawk' ? 9 : 14)) % frames.length];
     const bx = Math.round(e.x - cam + e.w / 2 - img.width / 2);
     if (FLY.has(e.type)) { if (e.alive) wg.drawImage(img, bx, Math.round(e.y + e.h / 2 - img.height / 2)); continue; }
     const by = Math.round(e.y + e.h - (img.height - 1));
@@ -1475,16 +1779,35 @@ function drawLevel() {
   if (R.lava) { // the pits of the Lava Realm are lava (drawn over whatever falls in)
     for (let tx = tx0; tx <= tx1; tx++) if (!R.grid[GROUND][tx] && tx >= 3 && tx * TS < R.d.flagX) drawLava(wg, tx * TS - cam, GROUND * TS + 4, TS, ROWS * TS - GROUND * TS - 4 + EYW + 2, R.t);
   }
-  for (const q of R.parts) { wg.fillStyle = q.col; wg.fillRect(Math.round(q.x - cam), Math.round(q.y), 2, 2); }
+  for (const q of R.parts) {
+    const qx = Math.round(q.x - cam), qy = Math.round(q.y);
+    wg.globalAlpha = q.fade ? Math.min(1, q.life / 12) : 1; wg.fillStyle = q.col;
+    if (q.kind === 'star') {   // a twinkling four-point star that shrinks as it fades
+      const s = Math.max(1, Math.round((q.size || 3) * Math.min(1, q.life / 16)));
+      if ((q.life >> 2) % 3 === 0) wg.fillStyle = '#fff';
+      wg.fillRect(qx - s, qy, s * 2 + 1, 1); wg.fillRect(qx, qy - s, 1, s * 2 + 1); if (s > 1) wg.fillRect(qx - 1, qy - 1, 3, 3);
+    } else if (q.kind === 'line') wg.fillRect(q.vx < 0 ? qx : qx - q.size, qy, q.size, 1);   // a speed line
+    else { const s = q.size || 2; wg.fillRect(qx, qy, s, s); }
+  }
+  wg.globalAlpha = 1;
+  wg.lineWidth = 1.5;
+  for (const r of R.rings) { wg.globalAlpha = Math.max(0, 1 - r.t / 16) * 0.9; wg.strokeStyle = r.col; wg.beginPath(); wg.arc(Math.round(r.x - cam), Math.round(r.y), r.r, 0, 6.3); wg.stroke(); }
+  wg.globalAlpha = 1;
   wg.restore();
+  // the screen shake: the world (not the HUD) jitters, zoomed in a hair so the edges never show
+  const shk = FX.shake, sox = shk ? (Math.random() * 2 - 1) * shk : 0, soy = shk ? (Math.random() * 2 - 1) * shk * 0.8 : 0, zm = 1 + shk * 0.0025 + (shk ? 0.004 : 0);
+  g.save(); g.translate(UW / 2 + sox, UH / 2 + soy); g.scale(zm, zm); g.translate(-UW / 2, -UH / 2);
   blitWorld();
+  if (th.pal.lightning) { const f = R.t % 330; if (f < 4 || (f > 10 && f < 13)) veil(calm() ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.28)'); }   // thunder peaks: a flash of lightning every few seconds
   drawAmb();
 
   // hi-res layer: number bubbles, popups
   const wx = x => (x - cam) * SC, wy = y => (y - CAMY) * SC;
   for (const b of R.bubbles) {
     if (b.taken) continue; const sx = wx(b.x); if (sx < -EX - 50 || sx > UW + EX + 50) continue;
-    numberBubble(sx, wy(b.y) + Math.sin(R.t * 0.07 + b.id) * 4, b.n, 28, b.wob);
+    const by = wy(b.y) + Math.sin(R.t * 0.07 + b.id) * 4;
+    g.fillStyle = `rgba(255,255,255,${0.1 + 0.05 * Math.sin(R.t * 0.08 + b.id)})`; g.beginPath(); g.arc(sx, by, 42 + Math.sin(R.t * 0.08 + b.id) * 3, 0, 6.3); g.fill();   // a soft halo
+    numberBubble(sx, by, b.n, 28, b.wob);
   }
   for (const q of R.pops) {
     g.globalAlpha = Math.min(1, (70 - q.t) / 20);
@@ -1492,12 +1815,31 @@ function drawLevel() {
     txt(q.text, clamp(wx(q.x), hw - EX, UW + EX - hw), wy(q.y) - q.t * 0.8, 26, q.color, 'center', INK);
   }
   g.globalAlpha = 1;
-  if (R.flash > 0) veil(`rgba(230,40,50,${R.flash / 16 * 0.32})`);
+  g.restore();
+  if (R.flash > 0) veil(`rgba(230,40,50,${R.flash / 16 * (calm() ? 0.12 : 0.32)})`);
+  if (FX.vig > 0 && !calm()) {   // a red vignette closes in on a hit
+    const vg = g.createRadialGradient(UW / 2, UH / 2, UH * 0.35, UW / 2, UH / 2, UW * 0.62);
+    vg.addColorStop(0, 'rgba(200,20,40,0)'); vg.addColorStop(1, `rgba(200,20,40,${FX.vig * 0.5})`);
+    g.fillStyle = vg; g.fillRect(-EX - 2, -EY - 2, UW + 2 * EX + 4, UH + 2 * EY + 4);
+  }
   drawHud();
   if (R.finish) { veil('rgba(255,255,255,' + Math.min(0.5, R.finish.t / 60) + ')'); txt(tr('level_clear'), UW / 2, 210, 64, '#e63946', 'center', INK); }
 }
 
-function drawHud() { if (R.boss) drawBossHud(); else drawFindHud(); drawHudCommon(); }
+function drawHud() { if (R.boss) drawBossHud(); else if (R.slide) drawSlideHud(); else drawFindHud(); drawHudCommon(); }
+// the rainbow slide: its own banner on the left, the dot groups calmed so far on the right (the level clock is paused)
+function drawSlideHud() {
+  const sl = R.slide;
+  g.save(); g.translate(HL, HT);
+  g.fillStyle = 'rgba(20,16,36,.84)'; rr(12, 10, 300, 60, 16); rrs(12, 10, 300, 60, 16, '#9775fa', 3);
+  ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'].forEach((c, i) => { g.fillStyle = c; rr(26 + i * 8, 24, 8, 32, 3); });
+  txt(tr('slide_title'), 86, 40, 24, '#fff', 'left', null, 800);
+  g.restore(); g.save(); g.translate(HR, HT);
+  g.fillStyle = 'rgba(20,16,36,.84)'; rr(630, 10, 132, 60, 16); rrs(630, 10, 132, 60, 16, '#9775fa', 3);
+  g.save(); g.translate(660, 40); g.scale(2, 2); drawDotFace(g, 0, 0, 1, sl.calmed > 0, R.t); g.restore();
+  txt(`${sl.calmed}/${sl.total}`, 752, 34, 30, '#fff', 'right');
+  g.restore();
+}
 function heart(cx, cy, s, on) {
   g.save(); g.translate(cx, cy); g.scale(s, s); g.beginPath();
   g.moveTo(0, 0.9); g.bezierCurveTo(-1.6, -0.2, -1, -1.3, 0, -0.5); g.bezierCurveTo(1, -1.3, 1.6, -0.2, 0, 0.9); g.closePath();
@@ -1552,7 +1894,7 @@ function drawFindHud() {
     const x = x0 + i * (sw + gapw), y = 20, done = i < R.next, cur = i === R.next;
     g.fillStyle = done ? '#ffd23f' : cur ? '#ffffff' : 'rgba(255,255,255,.18)'; rr(x, y, sw, 40, 10);
     if (cur) { g.strokeStyle = '#ffd23f'; g.lineWidth = 3 + Math.sin(R.t * 0.2) * 1.5; g.beginPath(); g.roundRect(x - 2, y - 2, sw + 4, 44, 12); g.stroke(); }
-    txt(String(n), x + sw / 2, y + 21, n > 9 ? (sw < 34 ? 17 : 20) : 25, done ? INK : cur ? INK : 'rgba(255,255,255,.55)');
+    txt(String(n), x + sw / 2, y + 21, n > 99 ? (sw < 34 ? 13 : 15) : n > 9 ? (sw < 34 ? 17 : 20) : 25, done ? INK : cur ? INK : 'rgba(255,255,255,.55)');
   });
   g.restore(); g.save(); g.translate(HR, HT); // right group: out to the right screen edge
   // the clock
@@ -1603,8 +1945,11 @@ function drawHudCommon() {
   if (R.shield) { drawPowerRow('shield', tr('hud_shield'), py, '#4dabf7'); }
   // coins + pause
   g.fillStyle = 'rgba(20,16,36,.84)'; rr(UW - 190, 10, 130, 44, 14);
-  g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(UW - 164, 32, 13, 0, 6.3); g.fill(); g.lineWidth = 3; g.strokeStyle = '#8a5a00'; g.stroke();
-  txt(String(R.coins), UW - 80, 33, 28, '#fff', 'right');
+  const pop = FX.coinPop > 0 ? 1 + Math.sin(FX.coinPop / 10 * Math.PI) * 0.35 : 1;   // the coin and the number pop on every pickup, and the number counts up
+  g.save(); g.translate(UW - 164, 32); g.scale(pop, pop);
+  g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(0, 0, 13, 0, 6.3); g.fill(); g.lineWidth = 3; g.strokeStyle = '#8a5a00'; g.stroke();
+  g.restore();
+  g.save(); g.translate(UW - 80, 33); g.scale(pop, pop); txt(String(Math.round(FX.coinDisp)), 0, 0, 28, FX.coinPop > 0 ? '#ffe066' : '#fff', 'right'); g.restore();
   if (scene === 'level') button('II', UW - 52, 10, 40, 44, () => { prevScene = 'level'; setScene('pause'); }, { color: '#ff8fb1', dark: '#c24d77', size: 22 });
   else { g.fillStyle = '#c24d77'; rr(UW - 52, 10, 40, 44, 16); txt('II', UW - 32, 33, 22, '#fff', 'center', INK); }
   g.restore();
@@ -1640,17 +1985,22 @@ function drawChoice(z) {
   // feedback band
   let fb = '', fc = '#59639a';
   if (z.state === 'right') { fb = tr('great') + (fill ? '  ' + q.answers.join(' \u00b7 ') : q.kind === 'count' && q.n === 0 ? '  ' + tr('zero_hint') : `  ${q.answer} \u00b7 ${word(q.answer)}`); fc = '#2f9e44'; }
-  else if (z.state === 'miss') { fb = tr('boss_miss') + (fill ? '' : `  \u2192 ${q.answer}`); fc = '#e03131'; }
+  else if (z.state === 'miss') { fb = tr(z.tag === 'dots' ? 'dots_oops' : 'boss_miss') + (fill ? '' : `  \u2192 ${q.answer}`); fc = '#e03131'; }
   else if (z.orderHint) { fb = tr('fill_not_yet'); fc = '#e8590c'; }
   else if (z.wrong.length) { fb = tr('try_again'); fc = '#e8590c'; }
   if (fb) txt(fb, UW / 2, P.y + 104, 26, fc);
   // visuals
   const cy = P.y + 190;
   if (q.kind === 'count') {
-    const rows = Math.ceil(q.n / 5), sp = 46;
+    const rows = Math.ceil(q.n / 5), sp = rows > 2 ? 38 : z.tag === 'dots' ? (rows > 1 ? 52 : 60) : 46, faces = z.tag === 'dots';
     for (let i = 0; i < q.n; i++) {
       const r = Math.floor(i / 5), c = i % 5, inRow = Math.min(5, q.n - r * 5);
       const x = UW / 2 + (c - (inRow - 1) / 2) * sp, y = cy + (r - (rows - 1) / 2) * sp;
+      if (faces) {   // the evil dots of the rainbow slide: they smile once counted right
+        g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(sp / 11.5, sp / 11.5); drawDotFace(g, 0, 0, i, z.state === 'right', gt); g.restore();
+        if (z.hint && z.state === 'ask') txt(String(i + 1), x, y + 1, 18, '#fff', 'center', '#7a1f28');
+        continue;
+      }
       g.fillStyle = '#b02a37'; g.beginPath(); g.arc(x, y + 2, 15, 0, 6.3); g.fill(); g.fillStyle = '#ff5a5f'; g.beginPath(); g.arc(x, y, 15, 0, 6.3); g.fill();
       g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(x - 5, y - 5, 4, 0, 6.3); g.fill();
       if (z.hint && z.state === 'ask') txt(String(i + 1), x, y + 1, 18, '#fff', 'center', '#7a1f28');
@@ -1661,7 +2011,7 @@ function drawChoice(z) {
     q.seq.forEach((n, i) => {
       const x = UW / 2 - tot / 2 + i * (bw + gp), y = cy - bw / 2, blank = i === q.blank && z.state !== 'right';
       g.fillStyle = blank ? '#fff' : (i === q.blank ? '#d3f9d8' : '#d0ebff'); rr(x, y, bw, bw, 14); rrs(x, y, bw, bw, 14, blank ? '#e8590c' : INK, 4);
-      if (blank) txt('?', x + bw / 2, y + bw / 2 + 2, 54, '#e8590c'); else txt(String(n), x + bw / 2, y + bw / 2 + 2, n > 9 ? 44 : 52, INK);
+      if (blank) txt('?', x + bw / 2, y + bw / 2 + 2, 54, '#e8590c'); else txt(String(n), x + bw / 2, y + bw / 2 + 2, n > 99 ? 36 : n > 9 ? 44 : 52, INK);
     });
   } else if (q.kind === 'after' || q.kind === 'before' || q.kind === 'between') {
     const bw = 110, items = q.kind === 'after' ? [q.n, '\u2192', '?'] : q.kind === 'before' ? ['?', '\u2192', q.n] : [q.n, '?', q.m];
@@ -1682,7 +2032,7 @@ function drawChoice(z) {
       const cur = bi >= 0 && bi === z.fill && z.state === 'ask';
       const fillc = bi < 0 ? '#d0ebff' : blank ? '#fff' : (z.state === 'miss' && bi >= z.fill ? '#ffe3e3' : '#d3f9d8');
       g.fillStyle = fillc; rr(x, y, bw, bw, 14); rrs(x, y, bw, bw, 14, blank ? '#e8590c' : INK, cur ? 7 : 4);
-      if (blank) txt('?', x + bw / 2, y + bw / 2 + 2, 52, '#e8590c'); else txt(String(val), x + bw / 2, y + bw / 2 + 2, val > 9 ? 44 : 52, INK);
+      if (blank) txt('?', x + bw / 2, y + bw / 2 + 2, 52, '#e8590c'); else txt(String(val), x + bw / 2, y + bw / 2 + 2, val > 99 ? 36 : val > 9 ? 44 : 52, INK);
     }
   } else if (q.kind === 'bigger' || q.kind === 'smaller') {
     txt(q.kind === 'bigger' ? '\u25b2' : '\u25bc', UW / 2, cy, 80, '#ffd23f', 'center', INK);
@@ -1706,7 +2056,7 @@ function drawChoice(z) {
     txt(String(i + 1), x + 20, y + 20, 20, 'rgba(27,27,47,.6)');
     if (z.state === 'ask' && !wrong && !used) btns.push({ x, y, w: bw, h: bh, fn: () => { z.sel = i; answerChoice(i); } });
   });
-  if (z.state === 'ask') button(tr('skip'), P.x + P.w - 164, P.y + P.h - 50, 140, 38, skipQuiz, { color: '#adb5bd', dark: '#495057', size: 20 });
+  if (z.state === 'ask' && z.tag !== 'dots') button(tr('skip'), P.x + P.w - 164, P.y + P.h - 50, 140, 38, skipQuiz, { color: '#adb5bd', dark: '#495057', size: 20 });
 }
 function drawTrace(z) {
   { // prompt: fit to the panel width, below the round counter / stars
@@ -1732,6 +2082,13 @@ function drawQuizPanel() {
   else if (z.tag === 'boss') {
     g.fillStyle = '#ff6b00'; rr(P.x + 18, P.y - 16, 270, 36, 12); rrs(P.x + 18, P.y - 16, 270, 36, 12, INK, 4); txt(tr('boss_q'), P.x + 153, P.y + 3, 20, '#fff', 'center', INK);
     for (let i = 0; i < 3; i++) heart(P.x + P.w - 130 + i * 40, P.y + 32, 14, i < R.hearts);
+  } else if (z.tag === 'dots') {   // the 20-second countdown
+    g.fillStyle = '#9775fa'; rr(P.x + 18, P.y - 16, 270, 36, 12); rrs(P.x + 18, P.y - 16, 270, 36, 12, INK, 4); txt(tr('slide_title'), P.x + 153, P.y + 3, 20, '#fff', 'center', INK);
+    const left = Math.max(0, z.limit - (z.state === 'ask' ? z.t : z.limit)), frac = left / z.limit, secs = Math.ceil(left / 60), low = secs <= 5;
+    const bx = P.x + P.w - 330, bw = 220;
+    g.fillStyle = 'rgba(27,27,47,.15)'; rr(bx, P.y + 24, bw, 18, 9);
+    g.fillStyle = low ? '#e03131' : frac < 0.5 ? '#ffa94d' : '#51cf66'; if (z.state === 'ask') rr(bx, P.y + 24, Math.max(10, bw * frac), 18, 9);
+    txt(z.state === 'ask' ? `${secs} ${tr('secs_left')}` : '', bx + bw + 40, P.y + 34, 26, low ? '#e03131' : INK, 'center');
   } else if (C) { txt(tr('round', { a: C.i + 1, b: C.rounds.length }), P.x + 26, P.y + 34, 20, '#7a86b8', 'left'); C.rounds.forEach((_, i) => star(P.x + P.w - 30 - (C.rounds.length - 1 - i) * 34, P.y + 34, 13, i < C.i)); }
   if (z.type === 'trace') drawTrace(z); else drawChoice(z);
   // "listen again" button (outside the panel, on the right)
@@ -1748,19 +2105,26 @@ function drawQuizPanel() {
 // ---------------- map ----------------
 const NODES1 = [{ x: 140, y: 366 }, { x: 310, y: 246 }, { x: 490, y: 354 }, { x: 670, y: 240 }, { x: 836, y: 340 }];
 const NODES2 = [{ x: 130, y: 330 }, { x: 300, y: 372 }, { x: 480, y: 256 }, { x: 660, y: 362 }, { x: 830, y: 262 }];
+const NODES3 = [{ x: 130, y: 372 }, { x: 310, y: 290 }, { x: 480, y: 360 }, { x: 650, y: 262 }, { x: 830, y: 330 }];   // the sky path climbs and dips between islands
+// look of each world's map: [tab colour, tab shade, path edge, path fill, path dots, castle wall, castle roof, castle flag]
+const MAPSTYLE = [
+  { tab: '#e63946', dark: '#9a1a24', edge: '#5a3a2a', fill: '#e8c07a', dots: '#fff6d6', wall: '#f1ead8', roof: '#2f3a66', flag: '#ffd23f', veil: 'rgba(255,255,255,.10)' },
+  { tab: '#ff6b00', dark: '#a83c00', edge: '#2a0f10', fill: '#6a3a2a', dots: '#ff9a3c', wall: '#3a2430', roof: '#7a1f14', flag: '#ff6b00', veil: 'rgba(0,0,0,.10)' },
+  { tab: '#4dabf7', dark: '#1c6fb8', edge: '#7a9cc8', fill: '#ffffff', dots: '#9fd0ff', wall: '#ffffff', roof: '#6741d9', flag: '#ffe066', veil: 'rgba(255,255,255,.06)' },
+];
 function drawMap() {
-  const w2 = curWorld === 2, NODES = w2 ? NODES2 : NODES1, lvls = worldLevels(curWorld);
+  const ms = MAPSTYLE[curWorld - 1], NODES = [NODES1, NODES2, NODES3][curWorld - 1], lvls = worldLevels(curWorld);
   backdrop(mapTheme(), sceneT * 0.1);
-  veil(w2 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.10)');
+  veil(ms.veil);
   drawAmb();
   g.save(); g.translate(HL, HT); // title block: out to the top-left screen corner
   txt(tr('title'), 34, 52, 50, '#e63946', 'left', '#fff', 900);
   txt(tr('map_title'), 36, 98, 24, '#fff', 'left', INK);
   g.restore();
-  // world tabs (World 2 stays locked until the World 1 boss is beaten)
-  [1, 2].forEach((w, i) => {
-    const open = w === 1 || world2Open(), on = w === curWorld, lab = (open ? '' : '\ud83d\udd12 ') + w + ' \u00b7 ' + tr('world' + w);
-    button(lab, 226 + i * 178, 16, 168, 40, () => switchWorld(w), { color: on ? (w === 2 ? '#ff6b00' : '#e63946') : open ? '#fff' : '#9aa4bd', dark: on ? (w === 2 ? '#a83c00' : '#9a1a24') : '#adb5bd', size: 18 });
+  // world tabs (each world stays locked until the boss of the one before it is beaten)
+  [1, 2, 3].forEach((w, i) => {
+    const open = worldOpen(w), on = w === curWorld, lab = (open ? '' : '\ud83d\udd12 ') + w + ' \u00b7 ' + tr('world' + w), st = MAPSTYLE[w - 1];
+    button(lab, 226 + i * 178, 16, 168, 40, () => switchWorld(w), { color: on ? st.tab : open ? '#fff' : '#9aa4bd', dark: on ? st.dark : '#adb5bd', size: 18 });
   });
   // language chips
   g.save(); g.translate(HR, HT); // top-right screen corner
@@ -1774,8 +2138,8 @@ function drawMap() {
   // path
   g.lineCap = 'round'; g.lineJoin = 'round';
   const pathD = () => { g.beginPath(); NODES.forEach((n, i) => { if (!i) g.moveTo(n.x, n.y); else { const a = NODES[i - 1]; g.quadraticCurveTo((a.x + n.x) / 2, (a.y + n.y) / 2 + (i % 2 ? -50 : 50), n.x, n.y); } }); };
-  for (const [w, col] of (w2 ? [[28, '#2a0f10'], [20, '#6a3a2a']] : [[28, '#5a3a2a'], [20, '#e8c07a']])) { pathD(); g.lineWidth = w; g.strokeStyle = col; g.stroke(); }
-  g.setLineDash([2, 22]); pathD(); g.lineWidth = 5; g.strokeStyle = w2 ? '#ff9a3c' : '#fff6d6'; g.stroke(); g.setLineDash([]);
+  for (const [w, col] of [[28, ms.edge], [20, ms.fill]]) { pathD(); g.lineWidth = w; g.strokeStyle = col; g.stroke(); }
+  g.setLineDash([2, 22]); pathD(); g.lineWidth = 5; g.strokeStyle = ms.dots; g.stroke(); g.setLineDash([]);
   lvls.forEach((lv, i) => {
     const n = NODES[i], unlocked = levelPlayable(lv), sel = i === mapSel, st = save.stars[lv.id] || 0, rec = i === recommendedLevel(), r = sel ? 40 : 34;
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(n.x, n.y + r, r * 0.9, 9, 0, 0, 6.3); g.fill();
@@ -1786,7 +2150,7 @@ function drawMap() {
     for (let k = 0; k < 3; k++) star(n.x + (k - 1) * 26, n.y + r + 24, 10, k < st);
     if (rec && unlocked && !st) { g.fillStyle = '#4dabf7'; g.beginPath(); g.arc(n.x + r + 8, n.y - r, 10, 0, 6.3); g.fill(); txt('!', n.x + r + 8, n.y - r + 1, 14, '#fff'); }
     if (i === 4) { // the last level of a world: a castle (and a boss inside)
-      g.fillStyle = w2 ? '#3a2430' : '#f1ead8'; g.fillRect(n.x - 24, n.y - r - 34, 48, 26); g.fillStyle = w2 ? '#7a1f14' : '#2f3a66'; g.fillRect(n.x - 30, n.y - r - 42, 60, 10); g.fillRect(n.x - 16, n.y - r - 58, 32, 8); g.fillStyle = w2 ? '#ff6b00' : '#ffd23f'; g.fillRect(n.x - 2, n.y - r - 68, 4, 10);
+      g.fillStyle = ms.wall; g.fillRect(n.x - 24, n.y - r - 34, 48, 26); g.fillStyle = ms.roof; g.fillRect(n.x - 30, n.y - r - 42, 60, 10); g.fillRect(n.x - 16, n.y - r - 58, 32, 8); g.fillStyle = ms.flag; g.fillRect(n.x - 2, n.y - r - 68, 4, 10);
     }
     btns.push({ x: n.x - r, y: n.y - r, w: r * 2, h: r * 2 + 30, fn: () => { if (mapSel === i) tryStart(i); else { mapSel = i; SFX.click(); } } });
   });
@@ -1798,7 +2162,7 @@ function drawMap() {
   g.fillStyle = 'rgba(20,16,36,.88)'; rr(UW / 2 - 330, 452, 660, 76, 18); rrs(UW / 2 - 330, 452, 660, 76, 18, '#c1121f', 3);
   txt(`${tr('level', { n: lv.id })} \u00b7 ${lv.name[lang]}`, UW / 2 - 310, 477, 28, '#ffd23f', 'left');
   const tBonus = save.difficulty === 'easy' ? ' (+30s)' : '';
-  const sub = !unl && lv.world === 2 ? tr('world_locked') : unl ? tr('nums', { a: lv.targets[0], b: lv.targets[lv.targets.length - 1] }) + `  \u00b7  ${fmtTime((lv.time + (save.difficulty === 'easy' ? 30 : 0)) * 60)}${tBonus}` + (mapSel === recommendedLevel() && !levelCleared(lv.id) ? `  \u00b7 ${tr('recommended')}` : '') : tr('locked');
+  const sub = !unl && lv.world > 1 ? tr('world_locked' + lv.world) : unl ? tr('nums', { a: lv.targets[0], b: lv.targets[lv.targets.length - 1] }) + `  \u00b7  ${fmtTime((lv.time + (save.difficulty === 'easy' ? 30 : 0)) * 60)}${tBonus}` + (mapSel === recommendedLevel() && !levelCleared(lv.id) ? `  \u00b7 ${tr('recommended')}` : '') : tr('locked');
   txt(sub, UW / 2 - 310, 508, 19, '#fff', 'left', null, 700);
   button(tr('play'), UW / 2 + 160, 460, 160, 60, () => tryStart(mapSel), { color: '#51cf66', dark: '#2b8a3e', size: 30, disabled: !unl });
 }
@@ -1806,8 +2170,9 @@ function drawMap() {
 // ---------------- other scenes ----------------
 function drawPause() {
   veil('rgba(10,10,24,.62)');
-  panel(UW / 2 - 220, 110, 440, 320);
-  txt(tr('pause'), UW / 2, 170, 44, INK);
+  panel(UW / 2 - 220, 100, 440, 410);
+  txt(tr('pause'), UW / 2, 160, 44, INK);
+  button(tr(save.calm ? 'calm_on' : 'calm_off'), UW / 2 - 130, 466, 260, 34, () => { save.calm = !save.calm; persist(); SFX.click(); }, { color: save.calm ? '#51cf66' : '#fff', dark: save.calm ? '#2b8a3e' : '#adb5bd', size: 17 });
   button(tr('resume'), UW / 2 - 130, 205, 260, 62, resumeGame, { color: '#51cf66', dark: '#2b8a3e', size: 30 });
   button(tr('map'), UW / 2 - 130, 285, 260, 62, () => { enterMap(R ? R.spec.world : curWorld); }, { color: '#4dabf7', dark: '#1c7ed6', size: 28 });
   [['en', 'EN'], ['es', 'ES']].forEach(([l, label], i) => button(label, UW / 2 - 66 + i * 76, 362, 56, 44, () => setLang(l), { color: lang === l ? '#e63946' : '#fff', dark: lang === l ? '#9a1a24' : '#adb5bd', size: 20 }));
@@ -1837,18 +2202,25 @@ function drawResult() {
   const last = resultInfo.gameEnd, we = resultInfo.worldEnd;
   txt(last ? tr('finished') : we ? tr('world_clear') : tr('level_clear'), UW / 2, 102, last ? 36 : we ? 40 : 50, '#e63946', 'center', INK);
   if (last) txt(tr('finished_sub'), UW / 2, 146, 24, INK);
-  else if (resultInfo.newWorld) txt(tr('world2_unlocked'), UW / 2, 146, 22, '#d9480f');
+  else if (resultInfo.newWorld) txt(tr('world' + (resultInfo.world + 1) + '_unlocked'), UW / 2, 146, 22, '#d9480f');
   else if (resultInfo.boss) txt(tr('boss_win'), UW / 2, 146, 24, '#2f9e44');
   for (let i = 0; i < 3; i++) {
     const shown = sceneT > 25 + i * 22, on = i < resultInfo.stars;
-    if (shown && on && sceneT === 26 + i * 22) { SFX.star(); }
+    if (shown && on && sceneT === 26 + i * 22) { SFX.star(); burstUI(UW / 2 + (i - 1) * 110, 232, 16); }
     const sc = shown ? 1 + Math.max(0, 0.5 - (sceneT - 25 - i * 22) * 0.04) : 0.001;
     g.save(); g.translate(UW / 2 + (i - 1) * 110, 232 - (i === 1 ? 14 : 0)); g.scale(sc, sc); star(0, 0, 48, on); g.restore();
   }
-  g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(UW / 2 - 90, 318, 15, 0, 6.3); g.fill(); g.lineWidth = 3; g.strokeStyle = '#8a5a00'; g.stroke();
-  txt(`${tr('coins')}: ${resultInfo.coins}`, UW / 2 - 64, 320, 28, INK, 'left');
-  txt(`${tr('time_bonus')}: +${resultInfo.bonus}  (${fmtTime(resultInfo.secs * 60)})`, UW / 2, 358, 22, '#59639a');
-  if (!last) button(resultInfo.newWorld ? tr('to_world2') : we ? tr('map') : tr('next'), UW / 2 - 140, 384, 280, 58, resultNext, { color: '#51cf66', dark: '#2b8a3e', size: 28 });
+  // the coins count up after the stars, with a tick for each step; then the time bonus slides in
+  const cn = resultInfo.coins, ct = clamp((sceneT - 90) / 60, 0, 1), shownC = Math.round(cn * (1 - (1 - ct) ** 2));
+  if (sceneT > 90 && ct < 1 && sceneT % 3 === 0 && shownC > 0) SFX.count(shownC);
+  if (sceneT === 152) SFX.coin(4);
+  const cp = sceneT > 150 && sceneT < 162 ? 1 + Math.sin((sceneT - 150) / 12 * Math.PI) * 0.25 : 1;
+  g.save(); g.translate(UW / 2 - 90, 318); g.scale(cp, cp); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(0, 0, 15, 0, 6.3); g.fill(); g.lineWidth = 3; g.strokeStyle = '#8a5a00'; g.stroke(); g.restore();
+  txt(`${tr('coins')}: ${shownC}`, UW / 2 - 64, 320, 28 * cp, INK, 'left');
+  g.globalAlpha = clamp((sceneT - 150) / 20, 0, 1);
+  txt(`${tr('time_bonus')}: +${resultInfo.bonus}  (${fmtTime(resultInfo.secs * 60)})`, UW / 2, 358 + (1 - g.globalAlpha) * 10, 22, '#59639a');
+  g.globalAlpha = 1;
+  if (!last) button(resultInfo.newWorld ? tr('to_world' + (resultInfo.world + 1)) : we ? tr('map') : tr('next'), UW / 2 - 140, 384, 280, 58, resultNext, { color: '#51cf66', dark: '#2b8a3e', size: 28 });
   else button(tr('map'), UW / 2 - 140, 384, 280, 58, () => enterMap(resultInfo.world), { color: '#4dabf7', dark: '#1c7ed6', size: 28 });
   button(tr('replay'), UW / 2 - 170, 454, 160, 38, () => startLevel(resultInfo.idx), { color: '#ffa94d', dark: '#d9480f', size: 18 });
   if (!last) button(tr('map'), UW / 2 + 10, 454, 160, 38, () => enterMap(resultInfo.world), { color: '#4dabf7', dark: '#1c7ed6', size: 18 });
@@ -1903,10 +2275,21 @@ function doAction(a) {
   if (a.type === 'bossegg') { if (R && R.boss) { R.boss.phase = 'fight'; bossHurt('egg'); } return true; }
   if (a.type === 'world') {
     card.hidden = true;
-    if (a.world === 2) for (let i = 1; i <= LEVELS_PER_WORLD; i++) save.cleared[i] = true;
-    save.unlocked = Math.max(save.unlocked, a.world === 2 ? LEVELS_PER_WORLD + 1 : 1); persist();
-    enterMap(a.world === 2 ? 2 : 1); return true;
+    const w = clamp(a.world || 1, 1, WORLDS);
+    for (let i = 1; i <= (w - 1) * LEVELS_PER_WORLD; i++) save.cleared[i] = true;   // opening world N = every level before it is cleared
+    save.unlocked = Math.max(save.unlocked, (w - 1) * LEVELS_PER_WORLD + 1); persist();
+    enterMap(w); return true;
   }
+  if (a.type === 'pos') {   // test helper: put the pig on the first solid tile under column x (for screenshots)
+    if (!R) return false; const p = R.player, tx = Math.floor((a.x ?? 0) / TS);
+    let ty = 0; while (ty < ROWS && !(R.grid[ty] && R.grid[ty][tx])) ty++;
+    p.x = tx * TS + 2; p.y = ty * TS - p.h; p.vx = p.vy = 0; p.onGround = true; R.invuln = 0; return true;
+  }
+  // ---- World 3 trap helpers: the rainbow slide, the secret target block, the bridges' clock
+  if (a.type === 'slide') { ensureLevel(a); if (R.slide) return true; startSlide(); return !!R.slide; }
+  if (a.type === 'leave') { if (R && R.slide) leaveSlide(); return true; }
+  if (a.type === 'secret') { ensureLevel(a); const s = R.d.secret; if (!s) return false; hitTarget(s.tx, s.ty); return true; }
+  if (a.type === 'bridgeclock') { if (!R) return false; R.t = a.t ?? R.t; return true; }
   if (a.type === 'parent') { card.hidden = true; showParent(a.skipGate === true); return true; }
   if (a.type === 'seedlog') { seedFakeLog(a.count || 160); return true; }
   if (a.type === 'trace') { ensureLevel(a); beginChallenge({ kinds: ['trace'], n: a.n || 14 }); return true; }
@@ -1949,10 +2332,14 @@ function seedFakeLog(n) {
 function runSelfTests() {
   const fails = [];
   const ok = (c, m) => { if (!c) fails.push(m); };
-  ok(LEVELS.length === 2 * LEVELS_PER_WORLD && worldLevels(1).length === LEVELS_PER_WORLD && worldLevels(2).length === LEVELS_PER_WORLD, 'two worlds of five levels');
-  ok(LEVELS.filter(l => l.boss).map(l => l.boss).join() === 'chicken,fried', 'a boss at the end of each world');
+  ok(LEVELS.length === WORLDS * LEVELS_PER_WORLD && [1, 2, 3].every(w => worldLevels(w).length === LEVELS_PER_WORLD), 'three worlds of five levels');
+  ok(LEVELS.filter(l => l.boss).map(l => l.boss).join() === 'chicken,fried,storm', 'a boss at the end of each world');
   { const A = buildBossArena(); ok(A.cols * TS === LW && A.grid[GROUND].every(v => v), 'boss arena fits the screen and has solid ground'); }
-  ok(art.boss.chicken.length === 3 && art.boss.fried.length === 3 && art.proj.egg.width > 0 && art.items.basket.width > 0, 'boss art');
+  ok(art.boss.chicken.length === 3 && art.boss.fried.length === 3 && art.boss.storm.length === 3 && art.proj.egg.width > 0 && art.proj.feather.width > 0 && art.proj.orb.width > 0 && art.items.basket.width > 0, 'boss art');
+  ok(worldLevels(3).every(l => l.sky && l.within === 100 && !(l.blockKinds || []).some(k => k === 'count' || k === 'sum3') && !l.challenge.some(k => k === 'count' || k === 'sum3')), 'world 3: sky levels, numbers up to 100, no dot counting');
+  ok(PAL[mapTheme()] && !!PAL.skymap && getTheme('skymap').tile(T.GRASS), 'sky map theme');
+  ok(worldOpen(1) && worldOpen(2) === worldCleared(1) && worldOpen(3) === worldCleared(2), 'each world opens when the one before is cleared');
+  ok(['puff', 'hawk', 'zap'].every(f => art.foe[f] && art.foe[f].length === 2 && FLY.has(f) === (f === 'hawk') && NOSTOMP.has(f) === (f === 'zap')), 'sky foes');
   for (const e of validateChunks()) ok(false, e);
   for (const spec of LEVELS) {
     const d = buildLevel(spec);
@@ -1975,23 +2362,29 @@ function runSelfTests() {
     for (const b of d.bubbles.filter(b => !b.decoy)) {
       const tx = Math.floor(b.x / TS);
       let clash = false;
-      for (let y = 8; y <= 13; y++) if ((d.grid[y][tx] === T.BRICK || d.grid[y][tx] === T.QBLOCK) && Math.abs(b.y - (10 * TS - 34)) < 24) clash = true;
+      for (let y = Math.floor((b.y - 10) / TS); y <= Math.floor((b.y + 10) / TS); y++) if (d.grid[y] && d.grid[y][tx] > 0) clash = true;   // the bubble's body must not overlap any solid tile
       ok(!clash, `L${spec.id}: bubble ${b.n} not inside brick stack`);
     }
     const th = getTheme(spec.theme);
     ok(th && th.tile(T.GRASS) && th.tile(T.PIPE, 'tl') && th.tile(T.QBLOCK, '', 1), `L${spec.id}: theme tiles`);
     let run = 0, maxRun = 0;
     for (let x = 0; x < d.cols; x++) { if (!d.grid[GROUND][x] && !d.grid[12][x]) { run++; maxRun = Math.max(maxRun, run); } else run = 0; }
-    ok(maxRun <= 4, `L${spec.id}: gap too wide (${maxRun})`);
+    if (!spec.sky) ok(maxRun <= 4, `L${spec.id}: gap too wide (${maxRun})`);   // (sky levels are crossed cloud by cloud: their chunks are proven by validateChunks)
+    else ok(d.chunks.filter(c => CHUNKS[c.kind][c.variant].sky).length >= 1, `L${spec.id}: has sky chunks`);
     // the pig jumps ~60px (3.75 tiles): no solid stack standing on the ground may be taller than 3 tiles, otherwise the level can't be finished
     for (let x = 0; x < d.cols; x++) { let h = 0; for (let y = GROUND - 1; y >= 0 && d.grid[y][x] !== 0; y--) h++; ok(h <= 3, `L${spec.id}: wall ${h} tiles tall at column ${x} (max 3)`); }
     const rng = mulberry32(spec.id);
     for (let i = 0; i < 120; i++) for (const k of (spec.blockKinds || BLOCK_KINDS)) {
-      const q = genQuestion(k, spec.range, rng, { zero: spec.zero, step: spec.step, difficulty: 'normal' });
+      const q = genQuestion(k, spec.range, rng, { zero: spec.zero, step: spec.step, within: spec.within, difficulty: 'normal' });
       ok(q.choices.includes(q.answer) && new Set(q.choices).size === q.choices.length, `L${spec.id}: ${k} choices`);
       if (!['add', 'sub', 'sum3'].includes(k) && !q.choices.every(v => v >= 0 && v <= Math.max(15, spec.range[1] + 10))) ok(false, `L${spec.id}: ${k} range`);
-      if (k === 'add') ok(q.answer === q.a + q.b && q.a >= spec.range[0] && q.b >= spec.range[0], `L${spec.id}: add`);
-      if (k === 'sub') ok(q.answer >= 0 && q.answer === q.a - q.b, `L${spec.id}: sub`);
+      if (spec.step > 1 && !['add', 'sub', 'sum3'].includes(k) && !(q.choices.every(v => v % spec.step === 0) && (q.seq || [q.n ?? q.answer]).every(v => v % spec.step === 0))) ok(false, `L${spec.id}: ${k} stays on steps of ${spec.step}`);
+      if (spec.within && (k === 'add' || k === 'sub')) {
+        ok(q.answer === (k === 'add' ? q.a + q.b : q.a - q.b) && q.answer >= (k === 'add' ? 2 : 1) && q.answer <= spec.within && q.a <= spec.within && q.choices.every(v => v >= 0 && v <= spec.within), `L${spec.id}: ${k} inside ${spec.within}`);
+      } else {
+        if (k === 'add') ok(q.answer === q.a + q.b && q.a >= spec.range[0] && q.b >= spec.range[0], `L${spec.id}: add`);
+        if (k === 'sub') ok(q.answer >= 0 && q.answer === q.a - q.b, `L${spec.id}: sub`);
+      }
       if (q.answers) ok(q.answers.every(v => q.choices.includes(v)) && new Set(q.answers).size === q.answers.length, `L${spec.id}: ${k} answers`);
       if (k === 'order') ok(q.answers.every((v, j) => !j || q.answers[j - 1] < v) && !q.choices.every((v, j) => v === q.answers[j]), `L${spec.id}: order shuffled`);
       if (k === 'multi') ok(q.blanks.length === 2 && q.blanks.every((b, j) => q.seq[b] === q.answers[j]), `L${spec.id}: multi blanks`);
@@ -2019,6 +2412,84 @@ function runSelfTests() {
     bot = false; skipQuiz(); bot = true;
     ok(QZ && QZ.state === 'ask' && QZ.q.kind, 'skip: replacement question');
     ok((save.log || []).slice(prevLog).some(e => e.sk === 1 && e.k === skKind), 'skip: logged');
+    R = saveR; QZ = saveQZ; scene = saveScene; bot = saveBot; curWorld = saveW; mapSel = saveSel; stats.mistakes = saveMis; stopBgm();
+  }
+  { // the Thunderbird: lightning warns first and only hits the column it marked; feathers are aimed at the pig; a hit asks a question
+    const saveR = R, saveQZ = QZ, saveScene = scene, saveBot = bot, saveW = curWorld, saveSel = mapSel; bot = true;
+    startLevel(LEVELS.findIndex(l => l.boss === 'storm')); enterBoss();
+    const B = R.boss, p = R.player; B.phase = 'fight'; R.invuln = 0; R.hearts = 3;
+    B.windKind = 0; stormShoot();
+    ok(B.projs.length === 1 && B.projs[0].kind === 'bolt', 'storm: a lightning bolt is spawned');
+    const bolt = B.projs[0]; p.x = clamp(bolt.x - 60, 8, R.cols * TS - 30); p.vx = 0;
+    for (let i = 0; i < bolt.warn + bolt.strike + 4; i++) { p.x = clamp(bolt.x - 60, 8, R.cols * TS - 30); tickBoss(); }
+    ok(scene === 'level' && !QZ && B.projs.every(q => q.kind !== 'bolt'), 'storm: standing clear of the bolt is safe');
+    B.windKind = 0; stormShoot(); const b2 = B.projs.find(q => q.kind === 'bolt'); p.x = b2.x - p.w / 2; p.y = GROUND * TS - p.h;
+    for (let i = 0; i < b2.warn - 2; i++) { p.x = b2.x - p.w / 2; tickBoss(); }
+    ok(scene === 'level', 'storm: no damage while the warning is showing');
+    for (let i = 0; i < 6; i++) { p.x = b2.x - p.w / 2; tickBoss(); }
+    ok(scene === 'quiz' && QZ && B.lastHit === 'bolt', 'storm: the strike asks a boss question');
+    B.windKind = 1; B.projs = []; stormShoot();
+    ok(B.projs.some(q => q.kind === 'feather' && q.vx < 0), 'storm: feathers fly at the pig');
+    B.returns = []; B.lastHit = 'feather'; sendBack(); B.lastHit = 'bolt'; sendBack();
+    ok(B.returns.map(r => r.kind).join() === 'feather,orb', 'storm: a thrown-back bolt becomes a lightning orb');
+    R = saveR; QZ = saveQZ; scene = saveScene; bot = saveBot; curWorld = saveW; mapSel = saveSel; stopBgm();
+  }
+  { // juice: shake / hit-stop / calm mode, the coin combo, squash and stretch
+    const saveR = R, saveScene = scene, saveBot = bot, saveCalm = save.calm; bot = false;
+    startLevel(0); FX.shake = FX.stop = 0; save.calm = false;
+    addShake(6); hitStop(3); ok(FX.shake === 6 && FX.stop === 3, 'juice: shake and hit-stop are set');
+    const x0 = R.t; update(); update(); update(); ok(R.t === x0, 'juice: a hit-stop freezes the level for its ticks'); update(); ok(R.t === x0 + 1, 'juice: ... and then the level runs again');
+    for (let i = 0; i < 40; i++) update(); ok(FX.shake === 0, 'juice: the shake fades out');
+    save.calm = true; addShake(9); hitStop(5); ok(FX.shake === 0 && FX.stop === 0, 'juice: calm mode switches shake and hit-stop off');
+    save.calm = false; R.combo = 0; R.comboT = 0; const c0 = R.coins; for (let i = 0; i < 5; i++) coinFx(50, 50);
+    ok(R.combo === 4 && R.coins === c0 + 1, 'juice: the fifth coin of a chain pays one extra');
+    R.player.sqx = 1.3; R.player.sqy = 0.7; for (let i = 0; i < 60; i++) update(); ok(Math.abs(R.player.sqx - 1) < 0.05 && Math.abs(R.player.sqy - 1) < 0.05, 'juice: squash and stretch settle back');
+    FX.shake = FX.stop = 0; save.calm = saveCalm; R = saveR; scene = saveScene; bot = saveBot; stopBgm();
+  }
+  { // World 3 traps: rainbow bridges, the secret target block + door, the rainbow slide with its counting question
+    const saveR = R, saveQZ = QZ, saveScene = scene, saveBot = bot, saveW = curWorld, saveSel = mapSel, saveMis = stats.mistakes; bot = true;
+    for (const spec of worldLevels(3)) {
+      const d = buildLevel(spec, 5), sec = d.secret;
+      ok(sec && d.grid[sec.ty][sec.tx] === T.TARGET && d.qblocks.some(q => q.tx === sec.flowerAt && q.ty === 10 && q.tx < sec.tx), `L${spec.id}: secret target block with a ? block before it`);
+      if (spec.num >= 2) ok(d.bridges.length >= 1 && d.bridges.every(b => d.grid[b.row].slice(b.x0, b.x1 + 1).every(v => v === T.BRIDGE)), `L${spec.id}: has rainbow bridges`);
+      const sd = buildSlide(spec, 5);
+      ok(sd.enemies.length >= 3 && sd.enemies.every(e => e.type === 'dots' && e.n >= 1 && e.n <= 20 && e.w === Math.min(5, e.n) * 11), `L${spec.id}: slide dot groups`);
+      ok(sd.enemies.every((e, i) => !i || e.x - sd.enemies[i - 1].x > 20 * TS), `L${spec.id}: slide groups are far apart`);
+    }
+    ok(worldLevels(1).concat(worldLevels(2)).every(l => !buildLevel(l, 5).secret && !buildLevel(l, 5).bridges.length), 'traps only in world 3');
+    startLevel(LEVELS.findIndex(l => l.id === 12));
+    const b = R.bridges[0], tm = bridgeTimes(R.spec), seen = new Set();
+    ok(!!b, 'bridges exist in L12');
+    for (let t = 0; t < tm.cycle; t++) { R.t = t; updateBridges(); seen.add(b.st); const open = b.st !== 'closed'; if (R.grid[b.row][b.x0] !== (open ? T.BRIDGE : T.EMPTY)) ok(false, `bridge tile follows its state (t=${t})`); }
+    ok(seen.has('open') && seen.has('warn') && seen.has('closed'), 'a bridge opens, flickers, closes');
+    { // standing on a bridge as it closes: the pig falls and loses 5 seconds
+      let tw = 0; while (!(bridgeState(b, tm, tw) === 'warn' && bridgeState(b, tm, tw + 1) === 'closed')) tw++;
+      R.t = tw; updateBridges(true);
+      const p = R.player; p.x = (b.x0 + 1) * TS; p.y = b.row * TS - p.h; p.onGround = true; const t0 = R.timeLeft;
+      R.t = tw + 1; updateBridges();
+      ok(R.timeLeft === t0 - 300 && R.grid[b.row][b.x0 + 1] === T.EMPTY, 'a closing bridge costs 5 seconds');
+    }
+    startLevel(LEVELS.findIndex(l => l.id === 11));
+    { const s = R.d.secret; ok(!R.door, 'no door yet'); hitTarget(s.tx, s.ty); ok(R.door && !R.door.used && R.grid[s.ty][s.tx] === T.USED, 'a star on the target block opens the door'); }
+    { // the slide
+      const parentCols = R.cols, coins0 = R.coins; startSlide();
+      bot = false;   // (the bot would answer the questions by itself)
+      ok(R.slide && R.cols === 170 && R.enemies.length >= 3 && R.bridges.length === 0 && R.door.used, 'slide starts');
+      const e = R.enemies[0]; R.coins = coins0 + 5;
+      touchDots(e);
+      ok(scene === 'quiz' && QZ && QZ.tag === 'dots' && QZ.limit === 1200 && QZ.q.kind === 'count' && QZ.q.answer === e.n && QZ.q.n === e.n && QZ.q.choices.includes(e.n) && QZ.q.choices.every(v => v >= 1 && v <= 20), 'touching dots asks how many (20 seconds)');
+      const wrong = QZ.q.choices.findIndex(v => v !== e.n), mis = stats.mistakes; answerChoice(wrong);
+      ok(QZ.state === 'miss' && stats.mistakes === mis, 'a wrong count is one try and costs no stars');
+      for (let i = 0; i < 135; i++) update();
+      ok(scene === 'level' && !e.nice && R.slide.stun > 0 && R.player.vx < 0 && R.coins === coins0 + 2, 'wrong answer: the dots stay angry, the pig bounces back and drops coins');
+      e.cd = 0; touchDots(e); QZ.t = QZ.limit - 1; update(); update();
+      ok(QZ.state === 'miss', 'running out of time counts as a miss');
+      for (let i = 0; i < 135; i++) update();
+      e.cd = 0; touchDots(e); solveChoice(QZ); for (let i = 0; i < 85; i++) update();
+      ok(scene === 'level' && e.nice && R.slide.calmed === 1, 'right answer: the dots turn nice');
+      leaveSlide();
+      ok(!R.slide && R.cols === parentCols && R.d.secret && R.door.used, 'leaving the slide restores the level');
+    }
     R = saveR; QZ = saveQZ; scene = saveScene; bot = saveBot; curWorld = saveW; mapSel = saveSel; stats.mistakes = saveMis; stopBgm();
   }
   ok(!!getTheme('map'), 'map theme');
@@ -2060,8 +2531,9 @@ function runSelfTests() {
     audio.muted = saveMuted;
   } else ok(true, 'speechSynthesis unavailable (skip speak test)');
   { const q = genQuestion('add', [1, 10], mulberry32(9), { difficulty: 'hard' }); ok(q.choices.length === 4 && q.answer === q.a + q.b, 'hard add'); }
-  for (const l of ['en', 'es']) for (const n of [1, 10, 14, 21, 30, 31, 47, 50]) ok(!!numWord(l, n), `number word ${l} ${n}`);
-  for (const n of [1, 9, 10, 14, 15, 16, 20, 25, 30, 40, 50]) { const z = makeTrace(n, () => {}); let m = 0; for (let k = 3; k < z.mask.length; k += 4 * 9) if (z.mask[k] > 128) m++; ok(m > 30, `trace mask ${n}`); }
+  for (const l of ['en', 'es']) for (const n of [1, 10, 14, 21, 30, 31, 47, 50, 55, 76, 99, 100]) ok(!!numWord(l, n), `number word ${l} ${n}`);
+  ok(numWord('en', 100) === 'one hundred' && numWord('es', 100) === 'cien' && numWord('en', 76) === 'seventy-six' && numWord('es', 85) === 'ochenta y cinco', 'number words up to 100');
+  for (const n of [1, 9, 10, 14, 15, 16, 20, 25, 30, 40, 50, 51, 67, 75, 99]) { const z = makeTrace(n, () => {}); let m = 0; for (let k = 3; k < z.mask.length; k += 4 * 9) if (z.mask[k] > 128) m++; ok(m > 30, `trace mask ${n}`); }
   for (const l of ['en', 'es']) for (const k of Object.keys(STR.en)) ok(STR[l][k] !== undefined, `string ${l}.${k}`);
   return fails.length ? { ok: false, failures: fails } : { ok: true };
 }
@@ -2076,6 +2548,7 @@ const gameApi = {
     mistakes: stats.mistakes, unlocked: save.unlocked, cleared: save.cleared, difficulty: save.difficulty, lang, quiz: QZ ? QZ.type : null,
     world: curWorld, hearts: R ? R.hearts : 0, eggs: R ? R.eggs : 0, answered: (save.log || []).length, parentOpen,
     boss: R && R.boss ? { kind: R.boss.kind, phase: R.boss.phase, dmg: R.boss.dmg, projs: R.boss.projs.length, x: R.boss.x } : null, bossLost: R ? !!R.bossLost : false,
+    bridges: R ? R.bridges.map(b => b.st) : [], door: R && R.door ? { used: R.door.used } : null, secret: R && R.d ? R.d.secret : null, slide: R && R.slide ? { calmed: R.slide.calmed, total: R.slide.total } : null, quizTag: QZ ? QZ.tag : null,
     quizKind: QZ && QZ.q ? QZ.q.kind : null, quizState: QZ ? QZ.state : null, tracePartial: QZ && QZ.type === 'trace' ? !!QZ.partial : false,
   }),
   getStats: () => ({ fps, drawCalls: 0, triangles: 0, entities: R ? R.enemies.length + R.bubbles.length + R.coinsList.length : 0, tick: gt }),

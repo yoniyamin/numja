@@ -1,7 +1,7 @@
 # Numja — the ninja number adventure
 
-**A Mario-style platformer that helps kids aged 6–7 practise the numbers 1 to 50.**
-Run, jump and stomp through two ninja worlds (ten levels and two bosses), collect number bubbles in order, then trace, count, compare and fill in the missing numbers. Based on the kind of number activities found in Kumon / *1º de Primaria* (Grade 1) worksheets. A built-in **grown-ups page** shows parents how long each kind of question took and where more practice is needed.
+**A Mario-style platformer that helps kids aged 6–7 practise the numbers 1 to 100.**
+Run, jump and stomp through three ninja worlds (fifteen levels and three bosses), collect number bubbles in order, then trace, count, compare and fill in the missing numbers. Based on the kind of number activities found in Kumon / *1º de Primaria* (Grade 1) worksheets. A built-in **grown-ups page** shows parents how long each kind of question took and where more practice is needed.
 
 English · [Español](#español)
 
@@ -121,7 +121,7 @@ PORT=8080 npm start              # macOS / Linux
 5. Beat the clock to finish the level. **Time left over becomes bonus coins**, and you earn up to **3 stars** (fewer mistakes means more stars).
 6. The last level of each world ends with a **boss fight** (see below).
 
-### The ten levels
+### The fifteen levels
 
 | # | Level | Numbers | Time | Enemies |
 |---|---|---|---|---|
@@ -137,13 +137,34 @@ PORT=8080 npm start              # macOS / Linux
 | 8 | Tens Forest | 10, 20, 30, 40, 50 (counting in tens) | 3:30 | slimes, skulls, fire bubbles |
 | 9 | Volcano Core | 26–35 | 4:10 | all four |
 | 10 | Demon Castle | 41–50 | 4:20 | all four, then the **Crispy Fried Chicken** |
+| **World 3 · Sky Kingdom** | | | | |
+| 11 | Cloud Meadow | 51–55 | 3:20 | puffs, hawks |
+| 12 | Rainbow Bridge | 55, 60, 65, 70, 75 (counting in fives) | 3:30 | puffs, hawks |
+| 13 | Wind Canyon | 60, 70, 80, 90, 100 (counting in tens) | 3:40 | + zappers |
+| 14 | Thunder Peaks | 76–85 | 4:10 | puffs, hawks, zappers |
+| 15 | Storm Citadel | 91–100 | 4:20 | all three, then the **Thunderbird** |
 
-Within a world, **any mission can be selected** from the map (stars show clears; a blue “!” marks a suggested next mission). World 2 opens after **all five World 1 missions** are cleared.
+Within a world, **any mission can be selected** from the map (stars show clears; a blue “!” marks a suggested next mission). World 2 opens after **all five World 1 missions** are cleared, and World 3 after all five World 2 missions.
+
+**World 3 · Sky Kingdom** is a world of floating islands, cloud staircases, rainbow arcs and sky bridges (layouts adapted from the clouds-and-treetops stages of Super Mario Bros 3-3, 5-3 and 6-3 in TheVGLC). The pits are wide, so use the jetpack and spring shoes; falling just puts you back at the last cloud checkpoint (no heart lost). Numbers go up to **100**, and add/subtract questions stay within 100.
+
+World 3 has two traps and a secret:
+
+- **Rainbow bridges** (levels 12-15, more of them as you go on) open, **flicker** as a warning, then fade away for a while and come back. Cross while they are solid; if one closes under you, you fall back to the last cloud checkpoint and lose 5 seconds.
+- **Secret rainbow slide** (one in every World 3 level): a **target block** waits at the end of the first block stretch. The `?` block just before it always gives the shuriken flower; hit the target with a star and a **rainbow door** appears. Inside, the pig slides along a rainbow by itself (left / right steer a little, jump hops over things) collecting coins. Touching a group of **evil dots** asks "how many?" with **20 seconds** to answer (1-20 dots). A right answer turns them all nice and smiling (+1 coin each); a wrong or late answer leaves them angry and the pig bounces back (a few coins fall out), so it can try again. The level clock is paused on the slide, and wrong counts never cost stars.
+- Test hooks: `sendAction({type:'slide'})`, `{type:'secret'}`, `{type:'leave'}`, `{type:'bridgeclock', t}`.
+
+### Game feel ("juice")
+
+- The pig runs about 15% faster than before. Every action answers back: a pitched **coin ladder** (a chain of coins within ~1.3 s climbs a scale; every 5th is worth +1), star **sparkles** and rings, **screen shake** and a tiny **hit-stop** on stomps, hits, smashed bricks and boss hurts, landing dust with **squash and stretch**, footsteps, speed lines at full run, a camera that leads a little in the direction of travel, glowing coins and number bubbles, **chain stomps** that pay extra, a coin counter that pops and counts up, and a result screen that reveals the stars one by one and counts the coins.
+- **Calm mode** (pause menu, or the grown-ups page) turns the shake, hit-stop, red vignette and big flashes down or off.
+- Test hooks / internals: `FX` (shake, stop, vig), `addShake`, `hitStop`, `sparkle`, `puff`, `ring`, `coinFx`, `landFx`; the self-tests cover shake, hit-stop, calm mode, the coin combo and squash.
 
 ### The boss fights
 
 - The boss arena has two ledges with **egg baskets** (each pickup gives **1 egg**, up to 3; baskets refill after a few seconds). Bosses **move and patrol**; Fried Chicken can hop toward you. The level clock is **paused**, so questions are never rushed.
 - The **Fire Chicken** shoots fireballs along the ground (jump over them) or at head height (walk under them). The **Crispy Fried Chicken** lobs bouncing hot potatoes at you. The boss rears back just before it attacks.
+- The **Thunderbird** (end of World 3) marks a spot with a flashing warning, then calls **lightning down the whole column** (step out of it!), and throws aimed feathers. Thrown back at it, a bolt becomes a lightning orb.
 - When a boss attack (or the boss itself) touches you, a **boss question** appears. A right answer hurts the boss. A wrong answer costs **1 of your 3 hearts** and shows the right answer.
 - You can also throw an **egg** (**X**) at the boss: each egg that hits counts as one hurt.
 - **3–5 hurts** (answers and eggs together) defeat the boss depending on difficulty. If all hearts are gone, you retry the boss arena. Clearing all World 1 missions unlocks World 2; beating the Fried Chicken finishes the game.
@@ -218,7 +239,7 @@ Made with [OpenGame](https://github.com/nexu-io/opengame) (an AI game studio dri
 
 # Español
 
-**Numja** es un juego de plataformas al estilo Mario para que niños y niñas de 6–7 años practiquen los **números del 1 al 50** (nivel 1º de Primaria / estilo Kumon).
+**Numja** (ahora con tres mundos, hasta el 100) es un juego de plataformas al estilo Mario para que niños y niñas de 6–7 años practiquen los **números del 1 al 50** (nivel 1º de Primaria / estilo Kumon).
 
 ![Pantalla de misión en español](docs/screenshots/09-es-hud.png)
 

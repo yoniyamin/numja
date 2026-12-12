@@ -46,11 +46,13 @@ function nearInts(rng, answer, span, capHi = 99) {
 
 export const BLOCK_KINDS = ['count', 'missing', 'bigger', 'after', 'before', 'smaller', 'add', 'sub'];
 export const BLOCK_KINDS_W2 = ['missing', 'multi', 'between', 'order', 'bigger', 'after', 'before', 'smaller', 'add', 'sub', 'sum3'];
+// World 3 (numbers up to 100): no dots to count, no 3-number sums; add / sub stay inside 100 (opts.within)
+export const BLOCK_KINDS_W3 = ['missing', 'multi', 'between', 'order', 'bigger', 'smaller', 'after', 'before', 'add', 'sub'];
 export const KINDS = ['trace', 'count', 'missing', 'after', 'before', 'bigger', 'smaller', 'multi', 'between', 'order', 'add', 'sub', 'sum3'];
 
 // kind: count | missing | bigger | smaller | after | before | between | multi | order | add | sub | sum3
 // opts.zero: allow "0 dots";  opts.step: numbers go up in steps (10 = counting by tens)
-// opts.difficulty: easy | normal | hard
+// opts.difficulty: easy | normal | hard;  opts.within: add / sub stay inside 0..within (World 3: 100)
 export function genQuestion(kind, range, rng, opts = {}) {
   const [lo, hi] = range, step = opts.step || 1;
   const { nChoices, distractN, nearSpan, wide } = diffOpts(opts);
@@ -58,8 +60,12 @@ export function genQuestion(kind, range, rng, opts = {}) {
   const pick = (a, b) => a + Math.floor(rng() * (b - a + 1));      // index helper
   const q = { kind, answer: 0, choices: [], n: 0 };
   const mkChoices = answer => {
-    const cap = Math.max(15, hi + (wide ? 12 : 6));
-    const pool = nearInts(rng, answer, nearSpan, cap);
+    const cap = opts.within || Math.max(15, hi + (wide ? 12 : 6));   // opts.within: sums / differences stay inside 0..within
+    let pool;
+    if (step > 1) {   // counting by 5s / 10s: the wrong answers are steps too (60, 70, 80 - never 61 or 58)
+      pool = [];
+      for (let k = -nearSpan; k <= nearSpan; k++) { const v = answer + k * step; if (v >= 0 && v <= cap) pool.push(v); }
+    } else pool = nearInts(rng, answer, nearSpan, cap);
     if (wide) for (let v = lo; v <= cap; v += step) if (!pool.includes(v)) pool.push(v);
     const dist = distract(rng, answer, pool.length ? pool : vals, distractN, [], wide);
     while (dist.length < distractN) {
@@ -74,8 +80,8 @@ export function genQuestion(kind, range, rng, opts = {}) {
     const span = wide ? 4 : nearSpan;
     const n = zero ? 0 : randInt(rng, lo, Math.min(hi, wide ? hi : Math.min(hi, lo + 8)));
     q.n = n; q.answer = n;
-    const near = nearInts(rng, n, span, Math.min(15, hi + span));
-    q.choices = shuffle(rng, [n, ...distract(rng, n, near, distractN, [], wide)]).slice(0, nChoices);
+    const near = nearInts(rng, n, span, Math.min(opts.countCap || 15, hi + span));   // (opts.countCap: the rainbow slide counts up to 20 dots)
+    q.choices = shuffle(rng, [n, ...distract(rng, n, near.filter(v => v > 0 || n === 0), distractN, [], wide)]).slice(0, nChoices);
   } else if (kind === 'missing') {
     const len = Math.min(5, vals.length), s = pick(0, vals.length - len);
     q.seq = vals.slice(s, s + len);
@@ -117,6 +123,29 @@ export function genQuestion(kind, range, rng, opts = {}) {
     let guardM = 0;
     while (merged.size < nChoices && guardM++ < 40) merged.add(vals[pick(0, vals.length - 1)]);
     q.choices = shuffle(rng, [...merged]);
+  } else if (kind === 'add' && opts.within) {   // World 3: add inside 100 - a big number plus ones or tens (or steps of 5 / 10 when counting by steps)
+    const W = opts.within;
+    let a, b;
+    if (step > 1) {
+      const okA = vals.filter(v => v + step <= W); a = okA[pick(0, okA.length - 1)];
+      b = step * randInt(rng, 1, Math.max(1, Math.floor((W - a) / step)));
+    } else {
+      a = randInt(rng, lo, Math.min(hi, W - 1)); const room = W - a;
+      b = room >= 10 && rng() < 0.5 ? 10 * randInt(rng, 1, Math.floor(room / 10)) : randInt(rng, 1, Math.min(9, room));
+    }
+    q.a = a; q.b = b; q.answer = a + b;
+    q.choices = three(q.answer);
+  } else if (kind === 'sub' && opts.within) {
+    let a, b;
+    if (step > 1) {
+      const okA = vals.filter(v => v >= 2 * step); a = okA[pick(0, okA.length - 1)];
+      b = step * randInt(rng, 1, Math.floor((a - 1) / step));
+    } else {
+      a = randInt(rng, lo, hi);
+      b = a >= 20 && rng() < 0.5 ? 10 * randInt(rng, 1, Math.floor((a - 1) / 10)) : randInt(rng, 1, Math.min(9, a - 1));
+    }
+    q.a = a; q.b = b; q.answer = a - b;
+    q.choices = three(q.answer);
   } else if (kind === 'add') {
     const a = randInt(rng, lo, hi), b = randInt(rng, lo, Math.min(hi, wide ? hi : Math.min(hi, a + 8)));
     q.a = a; q.b = b; q.answer = a + b;

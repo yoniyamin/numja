@@ -21,6 +21,18 @@ export const PAL = {
   lavamap: { bg: 'lavamap', skyTop: '#2a0d2a', skyBot: '#ff8a3a', far: '#5a1a2a', mid: '#2a0e18', near: '#220c14', ground: 'rock', lava: true, rockTop: '#3f2f44', rockLight: '#725678', rockDark: '#1a1020', crack: '#ff7a1a', dirt: '#2a1c30', dirtDark: '#170d1e', brick: '#8a2a22', mortar: '#2a0a0a', pipeStyle: 'pillar', pipe: '#8a3030', pipeDark: '#3a1010', pipeLight: '#c25a46', hard: '#5a4a66', hardLight: '#8c7a9a', hardDark: '#2e2438', cloud: '#7a3030', decor: ['torch'], amb: { kind: 'ember', col: '#ffb347' } },
   map: { bg: 'map', skyTop: '#62beff', skyBot: '#fff0d8', far: '#8aa0d8', mid: '#f0a6c4', near: '#86d36e', ground: 'grass', grassTop: '#5cc24a', grassLight: '#9be26e', grassDark: '#2f8a3a', dirt: '#a86a3a', dirtDark: '#7a4824', brick: '#cf4630', mortar: '#6d1f14', pipeStyle: 'bamboo', pipe: '#6fc24f', pipeDark: '#2f7a2a', pipeLight: '#b8f08a', hard: '#a9a9a2', hardLight: '#d8d8d0', hardDark: '#62625c', cloud: '#ffffff', decor: ['sakura'], amb: { kind: 'petal', col: '#ffb7d5' } },
 };
+// ---- World 3: the Sky Kingdom (ground = clouds; the sky shows through every pit) ----
+const SKY = {
+  ground: 'cloud', pipeStyle: 'pillar', pipe: '#f1ead8', pipeDark: '#b8ae94', pipeLight: '#ffffff', brick: '#e0794a', mortar: '#7a3a22', near: '#ffffff',
+};
+Object.assign(PAL, {
+  cloud: { ...SKY, bg: 'cloudy', skyTop: '#3fa9f5', skyBot: '#dff4ff', far: '#bfe0f7', mid: '#e9f6ff', grassTop: '#ffffff', grassLight: '#ffffff', grassDark: '#b4d0ee', dirt: '#e6f1fd', dirtDark: '#c5dbf2', hard: '#e4e6f2', hardLight: '#ffffff', hardDark: '#9aa2c4', cloud: '#ffffff', decor: ['windmill', 'balloon', 'cloudtree', 'windmill'], sun: true, amb: { kind: 'petal', col: '#ffffff' } },
+  rainbow: { ...SKY, bg: 'rainbow', skyTop: '#6f8fff', skyBot: '#ffd9ee', far: '#d9b8f2', mid: '#fbe4f3', grassTop: '#ffffff', grassLight: '#fff0fa', grassDark: '#e0b8dc', dirt: '#fbe6f6', dirtDark: '#e7c4e2', brick: '#e8825a', hard: '#f0dff2', hardLight: '#ffffff', hardDark: '#b89cc0', cloud: '#fff8fd', decor: ['balloon', 'cloudtree', 'windmill', 'balloon'], sun: true, amb: { kind: 'petal', col: '#ffd0ec' } },
+  windy: { ...SKY, bg: 'canyon', skyTop: '#2c86d6', skyBot: '#c4eef2', far: '#7fb6c0', mid: '#9fd0c4', grassTop: '#ffffff', grassLight: '#f2fffb', grassDark: '#a6cfd6', dirt: '#dff2f4', dirtDark: '#b6dbe0', hard: '#cfe4e8', hardLight: '#ffffff', hardDark: '#7fa3ad', cloud: '#ffffff', decor: ['windmill', 'windmill', 'balloon', 'cloudtree'], amb: { kind: 'leaf', col: '#d8ffc4' } },
+  thunder: { ...SKY, bg: 'storm', skyTop: '#1a1d3f', skyBot: '#6d74b0', far: '#2b3063', mid: '#3d4486', near: '#1d2148', grassTop: '#dfe3f2', grassLight: '#f6f8ff', grassDark: '#8b94bd', dirt: '#aab2d2', dirtDark: '#838cb4', brick: '#8e4a6a', mortar: '#2a1226', hard: '#9aa2c6', hardLight: '#cdd3ee', hardDark: '#565e88', cloud: '#59629e', decor: ['rodtower', 'stormflag', 'rodtower', 'windmill'], lightning: true, amb: { kind: 'ember', col: '#ffe066' } },
+  citadel: { ...SKY, bg: 'stormcastle', skyTop: '#120d2a', skyBot: '#5b3a82', far: '#2a1f55', mid: '#3a2a6e', near: '#1a1238', grassTop: '#cfc6e8', grassLight: '#ece6ff', grassDark: '#7d6fa8', dirt: '#9a8cc2', dirtDark: '#76689f', brick: '#7a3a6a', mortar: '#241028', hard: '#8a7cb4', hardLight: '#bcb0e0', hardDark: '#4a3f78', cloud: '#4a3a7e', decor: ['rodtower', 'stormflag', 'stormflag'], stars: true, lightning: true, amb: { kind: 'ember', col: '#ffe066' } },
+  skymap: { ...SKY, bg: 'skymap', skyTop: '#4cb8ff', skyBot: '#fff4e0', far: '#c9e6fa', mid: '#f2fbff', grassTop: '#ffffff', grassLight: '#ffffff', grassDark: '#b4d0ee', dirt: '#e6f1fd', dirtDark: '#c5dbf2', hard: '#e4e6f2', hardLight: '#ffffff', hardDark: '#9aa2c4', cloud: '#ffffff', decor: ['balloon'], sun: true, amb: { kind: 'petal', col: '#ffffff' } },
+});
 
 function outlined(src, col = '#1d1022') {
   const w = src.width, h = src.height, out = mk(w + 2, h + 2), o = out.getContext('2d');
@@ -187,8 +199,105 @@ function paintPlat(c, p) {
   px(c, '#6a3f1c', 0, 0, 16, 16); px(c, '#b5763a', 0, 2, 16, 10); px(c, '#d99a58', 0, 2, 16, 2); px(c, '#8a5424', 0, 12, 16, 2);
   px(c, '#c9402b', 0, 0, 16, 2); px(c, '#6a3f1c', 5, 4, 1, 8); px(c, '#6a3f1c', 11, 4, 1, 8); px(c, '#ffd23f', 2, 7, 1, 1); px(c, '#ffd23f', 8, 7, 1, 1); px(c, '#ffd23f', 14, 7, 1, 1);
 }
+// World 3: ground made of clouds
+function paintCloudBody(c, p) {
+  px(c, p.dirt, 0, 0, 16, 16);
+  for (const [x, y, w] of [[1, 3, 5], [9, 2, 4], [11, 8, 4], [3, 10, 6], [8, 13, 5], [13, 5, 2]]) px(c, p.dirtDark, x, y, w, 1);
+  for (const [x, y] of [[4, 6], [12, 11], [7, 4]]) px(c, p.grassTop, x, y, 3, 1);
+}
+function paintCloudTop(c, p) {
+  paintCloudBody(c, p);
+  px(c, p.grassTop, 0, 2, 16, 4);
+  px(c, p.grassTop, 1, 1, 4, 1); px(c, p.grassTop, 7, 0, 6, 2); px(c, p.grassTop, 14, 1, 2, 1);   // the scalloped top edge
+  px(c, p.grassLight, 8, 0, 3, 1); px(c, p.grassLight, 2, 1, 2, 1);
+  px(c, p.grassDark, 0, 6, 16, 1); px(c, p.grassDark, 3, 7, 3, 1); px(c, p.grassDark, 10, 7, 4, 1);
+}
+function paintCloudPlat(c, p) {   // a small floating cloud: a solid tile with a puffy top and a shaded belly
+  px(c, p.grassDark, 0, 5, 16, 9);
+  px(c, p.grassTop, 0, 1, 16, 9);
+  px(c, p.grassTop, 3, 0, 5, 1); px(c, p.grassTop, 9, 0, 5, 1);
+  px(c, p.grassLight, 4, 0, 2, 1); px(c, p.grassLight, 10, 0, 2, 1);
+  px(c, p.grassDark, 0, 10, 16, 1); px(c, p.grassDark, 2, 13, 5, 1); px(c, p.grassDark, 9, 13, 5, 1);
+  c.clearRect(0, 1, 1, 1); c.clearRect(15, 1, 1, 1); c.clearRect(0, 12, 2, 2); c.clearRect(14, 12, 2, 2); c.clearRect(0, 14, 16, 2);
+}
+
+// World 3: a rainbow bridge tile (six bands, a pale top edge) and the target block that opens the secret door
+const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'];
+function paintBridge(c) {
+  RAINBOW.forEach((col, i) => px(c, col, 0, 2 + i * 2, 16, 2));
+  px(c, '#ffffff', 0, 1, 16, 1); px(c, 'rgba(255,255,255,.55)', 2, 2, 5, 1); px(c, 'rgba(255,255,255,.55)', 10, 6, 4, 1);
+  px(c, '#7a5fd0', 0, 14, 16, 1);
+}
+function paintTarget(c) {   // a bullseye block
+  px(c, '#241326', 0, 0, 16, 16); px(c, '#fff6d6', 1, 1, 14, 14); px(c, '#e63946', 2, 2, 12, 12); px(c, '#fff6d6', 4, 4, 8, 8); px(c, '#e63946', 5, 5, 6, 6); px(c, '#ffd23f', 7, 7, 2, 2);
+  px(c, '#ffffff', 2, 2, 2, 1); px(c, '#b02a37', 2, 13, 12, 1);
+}
+// the secret door that appears when the target is hit: a swirling rainbow portal (dim once it has been used)
+export function drawSecretDoor(g, x, gy, t, used) {
+  const cx = x + 8, cy = gy - 14, k = Math.floor(t / 5);
+  g.globalAlpha = used ? 0.35 : 1;
+  ell(g, '#241326', cx, cy, 9, 14);
+  for (let i = 0; i < 6; i++) ell(g, RAINBOW[(i + k) % 6], cx, cy, 8 - i * 1.2, 13 - i * 2.1);
+  if (!used) { px(g, '#ffffff', cx - 1, cy - 2 + Math.round(Math.sin(t * 0.15) * 2), 2, 2); px(g, '#ffffff', cx - 5 + (k % 3), cy - 9, 1, 1); px(g, '#ffffff', cx + 4 - (k % 3), cy + 6, 1, 1); }
+  g.globalAlpha = 1;
+}
+// a group of Kumon-style dots with faces: angry and evil until the pig counts them right, then they turn nice and smile
+const EVIL = ['#e63946', '#b5179e', '#e8590c', '#7b2cbf', '#c1121f'], NICE = ['#ffd23f', '#ff8fb1', '#7be0ff', '#a6f07a', '#ffb347'], DK = '#241326';
+export function drawDotFace(g, cx, cy, i, nice, t) {
+  const col = nice ? NICE[i % 5] : EVIL[i % 5];
+  ell(g, DK, cx, cy, 5, 5); ell(g, col, cx, cy, 4, 4);
+  if (nice) {
+    px(g, '#ffffff', cx - 3, cy - 2, 2, 2); px(g, '#ffffff', cx + 1, cy - 2, 2, 2); px(g, DK, cx - 2, cy - 2, 1, 2); px(g, DK, cx + 2, cy - 2, 1, 2);
+    px(g, DK, cx - 2, cy + 1, 1, 1); px(g, DK, cx - 1, cy + 2, 3, 1); px(g, DK, cx + 2, cy + 1, 1, 1);
+    px(g, 'rgba(255,90,120,.7)', cx - 4, cy + 1, 2, 1); px(g, 'rgba(255,90,120,.7)', cx + 3, cy + 1, 2, 1);
+    return;
+  }
+  const v = i % 5;
+  if (v === 2) { px(g, '#ffffff', cx - 2, cy - 3, 4, 4); px(g, DK, cx - 1 + (Math.floor(t / 20) % 2), cy - 2, 2, 2); px(g, DK, cx - 3, cy - 4, 6, 1); }   // a cyclops
+  else {
+    px(g, '#ffffff', cx - 3, cy - 2, 2, 2); px(g, '#ffffff', cx + 1, cy - 2, 2, 2); px(g, DK, cx - 2, cy - 1, 1, 1); px(g, DK, cx + 2, cy - 1, 1, 1);
+    px(g, DK, cx - 3, cy - 4, 1, 1); px(g, DK, cx - 2, cy - 3, 2, 1); px(g, DK, cx + 3, cy - 4, 1, 1); px(g, DK, cx + 1, cy - 3, 2, 1);   // angry brows
+  }
+  if (v === 0) { px(g, DK, cx - 2, cy + 2, 4, 1); px(g, DK, cx - 3, cy + 3, 1, 1); px(g, DK, cx + 2, cy + 3, 1, 1); }                    // a frown
+  else if (v === 1) { px(g, DK, cx - 2, cy + 2, 5, 1); px(g, '#ffffff', cx - 2, cy + 3, 1, 1); px(g, '#ffffff', cx + 2, cy + 3, 1, 1); }  // fangs
+  else if (v === 2) { for (let k = 0; k < 6; k++) px(g, DK, cx - 3 + k, cy + 2 + (k % 2), 1, 1); }                                      // zigzag teeth
+  else if (v === 3) px(g, DK, cx - 1, cy + 2, 3, 2);                                                                                      // shouting
+  else { px(g, DK, cx - 2, cy + 2, 5, 1); px(g, '#ff4d6d', cx, cy + 3, 2, 2); }                                                          // sticking its tongue out
+}
+export function drawDotGroup(g, e, cam, t) {
+  const x0 = Math.round(e.x - cam), y0 = Math.round(e.y), per = Math.min(5, e.n);
+  for (let i = 0; i < e.n; i++) {
+    const col = i % 5, row = Math.floor(i / 5), n = e.nice;
+    const hop = n ? -Math.round(Math.abs(Math.sin(t * 0.1 + i * 0.7)) * 4) : 0, shake = n ? 0 : Math.round(Math.sin(t * 0.7 + i * 1.9));
+    drawDotFace(g, x0 + col * 11 + 5 + shake, y0 + e.h - row * 11 - 6 + hop, i, n, t);
+  }
+  if (e.nice) for (let k = 0; k < 3; k++) { const a = t * 0.08 + k * 2.1; px(g, '#fff6b0', x0 + e.w / 2 + Math.cos(a) * (e.w / 2 + 2), y0 - 4 + Math.sin(a) * 4, 2, 2); }
+}
 
 // ---------- backgrounds ----------
+function puff(g, col, cx, cy, r) { for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); px(g, col, cx - w, cy + y, w * 2 + 1, 1); } }
+function cloudMass(g, col, cx, base, w, h, seed = 1) {   // a flat-bottomed heap of puffs
+  const n = Math.max(3, Math.round(w / 14));
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), x = cx - w / 2 + t * w, r = Math.round(h * (0.3 + 0.34 * Math.sin(t * Math.PI) + 0.08 * (((i * 7 + seed) | 0) % 3)));
+    puff(g, col, Math.round(x), base - r, r);
+  }
+  px(g, col, cx - w / 2, base - Math.round(h * 0.3), w, Math.round(h * 0.3));
+}
+function isle(g, x, y, w, top, body, deep) {   // a DISTANT floating island: only a faint, hazy silhouette so it can't be mistaken for a platform
+  g.globalAlpha = 0.3;
+  for (let i = 0; i < 11; i++) { const ww = Math.max(2, Math.round(w * (1 - i / 12))); px(g, i % 3 === 0 ? deep : body, x + (w - ww) / 2, y + 3 + i, ww, 1); }
+  px(g, top, x, y, w, 3);
+  g.globalAlpha = 1;
+}
+function rainbowArc(g, cx, cy, R, alpha) {
+  g.globalAlpha = alpha;
+  ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'].forEach((col, k) => { const r = R - k * 3; for (let x = -r; x <= r; x++) px(g, col, cx + x, Math.round(cy - Math.sqrt(r * r - x * x)), 1, 3); });
+  g.globalAlpha = 1;
+}
+function boltShape(g, x, y0, y1, col, w = 1) {   // a jagged lightning bolt from (x, y0) down to y1
+  let cx = x; for (let y = y0; y < y1; y++) { if (y % 5 === 0) cx += ((y * 7 + x) % 3) - 1 + (y % 10 === 0 ? 2 : -2); px(g, col, cx, y, w, 1); }
+}
 function hills(col, base, a1, a2, ph) {
   const c = mk(LW, LH), g = c.getContext('2d');
   g.fillStyle = col;
@@ -324,6 +433,41 @@ function buildTheme(name) {
     wrapped(x => castleSil(fg, x, 136, 1.3, '#1a0a1a'), 160, 90); wrapped(x => castleSil(fg, x, 140, 0.7, '#1a0a1a'), 40, 50);
     for (const x of [22, 88, 150, 214, 280]) { px(mg, '#2a0a18', x, 50, 6, 100); px(mg, '#ff6a1a', x - 3, 44, 12, 8); px(mg, '#ffb703', x, 40, 6, 6); px(mg, '#fff3a8', x + 2, 38, 2, 4); }
     px(sg, 'rgba(255,60,30,.12)', 0, 70, LW, 90);
+  } else if (p.bg === 'cloudy' || p.bg === 'rainbow' || p.bg === 'canyon' || p.bg === 'storm' || p.bg === 'stormcastle' || p.bg === 'skymap') { // World 3
+    const ng = (near = mk(LW, LH)).getContext('2d'), dark = p.bg === 'storm' || p.bg === 'stormcastle';
+    if (p.bg === 'cloudy') {
+      for (const [x, w, h] of [[40, 90, 60], [150, 110, 80], [270, 90, 64]]) cloudMass(fg, p.far, x, 150, w, h, x);
+      for (const [x, y, w] of [[26, 84, 40], [118, 64, 34], [206, 92, 44], [282, 70, 30]]) isle(mg, x, y, w, '#6fd36e', '#a98b6a', '#7a6248');
+      for (const [x, y, w] of [[10, 30, 60], [140, 18, 70], [240, 44, 56]]) cloudBand(x, y, w, p.cloud);
+    } else if (p.bg === 'rainbow') {
+      rainbowArc(fg, 120, 170, 120, 0.8); rainbowArc(fg, 250, 176, 70, 0.55);
+      cloudMass(fg, '#ffffff', 8, 172, 70, 40, 3); cloudMass(fg, '#ffffff', 240, 176, 90, 44, 5);
+      for (const [x, y, w] of [[60, 70, 36], [190, 56, 30], [284, 90, 28]]) isle(mg, x, y, w, '#8fe08a', '#c9a07a', '#9a7a5a');
+      for (const [x, y, w] of [[20, 24, 56], [150, 38, 60], [250, 16, 44]]) cloudBand(x, y, w, p.cloud);
+    } else if (p.bg === 'canyon') {
+      for (const [x, top, w] of [[24, 62, 34], [92, 90, 26], [160, 54, 38], [230, 80, 30], [290, 66, 28]]) {
+        px(fg, p.far, x, top, w, LH - top); px(fg, '#5a98a4', x + w - 5, top, 5, LH - top); px(fg, '#9ad8a0', x - 1, top - 2, w + 2, 3); px(fg, 'rgba(255,255,255,.18)', x, top + 4, 3, LH - top);
+      }
+      for (const [x, y, w] of [[50, 96, 24], [200, 104, 28]]) isle(mg, x, y, w, '#7fd88a', '#9aa8a0', '#6a7a78');
+      for (const [x, y, w] of [[10, 22, 70], [130, 50, 56], [236, 30, 70]]) { cloudBand(x, y, w, p.cloud); px(cg, 'rgba(255,255,255,.55)', x + w, y + 1, 30, 1); px(cg, 'rgba(255,255,255,.4)', x + w + 6, y + 4, 22, 1); }
+    } else if (p.bg === 'storm') {
+      for (const [x, w, h] of [[30, 100, 70], [130, 120, 90], [250, 110, 76]]) cloudMass(fg, p.far, x, 112, w, h, x);
+      boltShape(fg, 60, 44, 112, '#ffe066'); boltShape(fg, 196, 30, 108, '#fff6b0'); boltShape(fg, 290, 56, 112, '#ffe066');
+      for (const [x, w, h] of [[10, 80, 40], [100, 90, 46], [210, 100, 44], [300, 70, 36]]) cloudMass(mg, p.mid, x, 150, w, h, x + 2);
+      for (const [x, y, w] of [[30, 20, 60], [180, 30, 60]]) cloudBand(x, y, w, p.cloud);
+    } else if (p.bg === 'stormcastle') {
+      cloudMass(fg, p.far, 160, 152, 190, 60, 4);
+      wrapped(x => castleSil(fg, x, 124, 1.5, '#150f33'), 190, 90); wrapped(x => castleSil(fg, x, 130, 0.8, '#150f33'), 50, 50);
+      boltShape(fg, 120, 20, 100, '#ffe066'); boltShape(fg, 270, 30, 110, '#fff6b0');
+      for (const [x, w, h] of [[20, 80, 40], [130, 90, 44], [250, 90, 42]]) cloudMass(mg, p.mid, x, 152, w, h, x + 1);
+    } else { // skymap
+      for (const [x, w, h] of [[40, 100, 64], [160, 120, 84], [280, 100, 66]]) cloudMass(fg, p.far, x, 152, w, h, x);
+      rainbowArc(fg, 200, 160, 100, 0.55);
+      for (const [x, y, w] of [[30, 90, 36], [120, 70, 30], [220, 96, 40], [290, 66, 26]]) isle(mg, x, y, w, '#7fe08a', '#b5946a', '#86694a');
+      for (const [x, y, w] of [[20, 24, 56], [150, 40, 60], [250, 18, 44]]) cloudBand(x, y, w, p.cloud);
+    }
+    // a low sea of mist far below (it only shows through the pits)
+    for (const [x, w, h] of [[20, 90, 22], [130, 110, 26], [250, 100, 22]]) cloudMass(ng, dark ? '#2a2f66' : '#cfe7f8', x, LH + 6, w, h, x + 5);
   } else if (p.bg === 'lavamap') { // world-2 map backdrop
     mountains(fg, p.far, [[170, 250, 100], [20, 100, 40]], 150, false);
     px(fg, '#ff9a3a', 160, 50, 20, 3);
@@ -342,10 +486,11 @@ function buildTheme(name) {
     const key = type + variant + frame;
     if (cache.has(key)) return cache.get(key);
     const cv = mk(16, 16), c = cv.getContext('2d');
-    if (type === T.GRASS) (p.ground === 'roof' ? paintRoof : p.ground === 'rock' ? paintRockTop : paintGrass)(c, p);
-    else if (type === T.DIRT) (p.ground === 'roof' ? paintStone : p.ground === 'rock' ? paintRockDeep : paintDirt)(c, p);
+    if (type === T.GRASS) (p.ground === 'roof' ? paintRoof : p.ground === 'rock' ? paintRockTop : p.ground === 'cloud' ? paintCloudTop : paintGrass)(c, p);
+    else if (type === T.DIRT) (p.ground === 'roof' ? paintStone : p.ground === 'rock' ? paintRockDeep : p.ground === 'cloud' ? paintCloudBody : paintDirt)(c, p);
     else if (type === T.BRICK) paintBrick(c, p); else if (type === T.QBLOCK) paintQ(c, frame); else if (type === T.USED) paintUsed(c);
-    else if (type === T.PIPE) paintPipe(c, p, variant); else if (type === T.HARD) paintHard(c, p); else if (type === T.PLAT) paintPlat(c, p);
+    else if (type === T.PIPE) paintPipe(c, p, variant); else if (type === T.HARD) paintHard(c, p); else if (type === T.PLAT) (p.ground === 'cloud' ? paintCloudPlat : paintPlat)(c, p);
+    else if (type === T.BRIDGE) paintBridge(c); else if (type === T.TARGET) paintTarget(c);
     cache.set(key, cv); return cv;
   };
   return { name, pal: p, sky, skyCol, far, mid, near, clouds, tile };
@@ -361,9 +506,10 @@ export function makeArt() {
       oni: [makeOni(0), makeOni(1)], kappa: [makeKappa(0), makeKappa(1)], bat: [makeBat(0), makeBat(1)],
       spike: [makeSpike(0), makeSpike(0.5), makeSpike(1.0)],
       ember: [makeEmber(0), makeEmber(1)], slime: [makeSlime(0), makeSlime(1)], skull: [makeSkull(0), makeSkull(1)], podo: [makePodo(0), makePodo(1)],
+      puff: [makePuff(0), makePuff(1)], hawk: [makeHawk(0), makeHawk(1)], zap: [makeZap(0), makeZap(1)],
     },
-    boss: { chicken: [makeChicken(0), makeChicken(1), makeChicken(2)], fried: [makeFried(0), makeFried(1), makeFried(2)] },
-    proj: { fire: [makeFireball(0), makeFireball(1)], potato: [makePotato(0), makePotato(1)], egg: makeEgg() },
+    boss: { chicken: [makeChicken(0), makeChicken(1), makeChicken(2)], fried: [makeFried(0), makeFried(1), makeFried(2)], storm: [makeStorm(0), makeStorm(1), makeStorm(2)] },
+    proj: { fire: [makeFireball(0), makeFireball(1)], potato: [makePotato(0), makePotato(1)], egg: makeEgg(), feather: makeFeather(), orb: makeOrb() },
     items: makeItems(),
   };
 }
@@ -408,6 +554,32 @@ export function drawDecor(g, th, x, y, h, t) {
     px(g, '#e8e4d6', x, y - 3, 16, 3); px(g, '#cfc9b6', x, y - 1, 16, 1); px(g, '#e8e4d6', x - 1, y - 5, 3, 3); px(g, '#e8e4d6', x + 14, y - 5, 3, 3);
     px(g, '#efe9d8', x + 4, y - 14, 9, 9); px(g, '#241326', x + 6, y - 11, 2, 2); px(g, '#241326', x + 10, y - 11, 2, 2); px(g, '#241326', x + 8, y - 8, 2, 2);
     px(g, '#ff4d2e', x + 7, y - 11, 1, 1); px(g, '#ff4d2e', x + 11, y - 11, 1, 1);
+  } else if (kind === 'windmill') {
+    const a = t * 0.05, cx = x + 8, cy = y - 30;
+    px(g, '#f4eee0', x + 4, y - 24, 8, 24); px(g, '#d9cfb6', x + 10, y - 24, 2, 24); px(g, '#6a4a2a', x + 6, y - 9, 4, 9);
+    px(g, '#c9402b', x + 2, y - 28, 12, 4); px(g, '#8a2a1c', x + 2, y - 25, 12, 1);
+    for (let k = 0; k < 4; k++) {
+      const an = a + k * Math.PI / 2, ca = Math.cos(an), sa = Math.sin(an);
+      for (let r = 2; r < 17; r++) { px(g, r > 8 ? '#ffffff' : '#cdbf9a', cx + ca * r, cy + sa * r, 2, 2); if (r > 8) px(g, '#e8e0cc', cx + ca * r - sa * 2, cy + sa * r + ca * 2, 2, 2); }
+    }
+    px(g, '#8a2a1c', cx - 1, cy - 1, 3, 3);
+  } else if (kind === 'balloon') {
+    const by = y - 46 + Math.round(Math.sin(t * 0.04 + h) * 2);   // (the phase comes from the tile, NOT the screen x: x changes as the camera scrolls and made it shake)
+    for (let r = 0; r < 20; r++) { const w = Math.round(18 * Math.sqrt(Math.max(0, 1 - ((r - 10) / 11) ** 2))); px(g, Math.floor(r / 3) % 2 ? '#ffd23f' : '#e63946', x + 9 - w / 2, by + r, w, 1); }
+    px(g, 'rgba(255,255,255,.5)', x + 4, by + 3, 2, 5);
+    px(g, '#6a4a2a', x + 5, by + 20, 1, 7); px(g, '#6a4a2a', x + 12, by + 20, 1, 7); px(g, '#8a5a2a', x + 4, by + 27, 10, 5); px(g, '#6a4a2a', x + 4, by + 27, 10, 1);
+  } else if (kind === 'cloudtree') {
+    px(g, '#8a5a3a', x + 7, y - 16, 3, 16); px(g, '#6a4128', x + 9, y - 16, 1, 16);
+    px(g, '#ffffff', x, y - 28, 18, 10); px(g, '#ffd6ec', x + 2, y - 32, 14, 6); px(g, '#ffb7d5', x + 4, y - 24, 4, 2); px(g, '#ffb7d5', x + 11, y - 27, 3, 2); px(g, '#e8f4ff', x, y - 20, 18, 2);
+  } else if (kind === 'rodtower') {
+    const f = Math.floor(t / 6) % 3;
+    px(g, '#3a3f58', x + 4, y - 8, 8, 8); px(g, '#59607a', x + 7, y - 36, 2, 28); px(g, '#8a92b0', x + 7, y - 36, 1, 28); px(g, '#59607a', x + 3, y - 24, 10, 2);
+    px(g, f ? '#fff6b0' : '#ffe066', x + 5, y - 42, 6, 6); px(g, '#ffffff', x + 7, y - 40, 2, 2);
+    if (f === 0) { px(g, '#ffe066', x + 1, y - 40, 3, 1); px(g, '#ffe066', x + 12, y - 43, 3, 1); px(g, '#ffe066', x + 8, y - 47, 1, 3); }
+  } else if (kind === 'stormflag') {
+    const w = Math.round(Math.sin(t * 0.12 + h) * 1.5);
+    px(g, '#59607a', x + 6, y - 34, 2, 34); px(g, '#3a3f58', x + 4, y - 3, 6, 3);
+    px(g, '#4a2f7a', x + 8, y - 33, 12 + w, 14); px(g, '#2a1a4a', x + 8, y - 20, 12 + w, 1); px(g, '#ffe066', x + 13 + w, y - 31, 2, 4); px(g, '#ffe066', x + 12 + w, y - 27, 2, 3); px(g, '#ffe066', x + 14 + w, y - 25, 1, 3);
   } else { // banner
     px(g, '#5a4a4a', x + 6, y - 34, 2, 34); px(g, '#5a4a4a', x + 2, y - 34, 12, 2);
     px(g, '#d6372a', x + 3, y - 32, 10, 20); px(g, '#8a1c14', x + 3, y - 12, 10, 1); px(g, '#fff', x + 6, y - 28, 4, 1); px(g, '#fff', x + 7, y - 28, 2, 8); px(g, '#fff', x + 5, y - 22, 6, 1);
@@ -986,4 +1158,95 @@ function makeBasket() { // a nest of eggs to pick up
   for (const [x, y] of [[3, 9], [7, 9], [11, 9], [5, 11], [9, 11]]) px(c, '#8a5a14', x, y, 3, 1);
   for (const [x, y] of [[4, 4], [8, 3], [11, 5]]) { ell(c, '#fffaf0', x, y + 1, 2, 3); px(c, '#e0c8a0', x - 1, y + 1, 1, 1); }
   return outlined(cv);
+}
+
+// ---------- World 3: Sky Kingdom enemies (facing left) ----------
+function makePuff(frame) { // a grumpy storm cloud on little feet
+  const cv = mk(15, 14), c = cv.getContext('2d'), t = frame;
+  const B = '#9aa3c4', L = '#d3d9ee', D = '#5d668c', DARK = '#241326';
+  rows(c, B, [[2, 4, 7], [3, 2, 11], [4, 1, 13], [5, 1, 13], [6, 1, 13], [7, 1, 13], [8, 2, 11], [9, 3, 9]]);
+  px(c, B, 3, 1 + t, 3, 2); px(c, B, 8, 0, 4, 3);
+  rows(c, L, [[3, 4, 4], [4, 3, 4], [5, 2, 3]]); px(c, L, 9, 1, 2, 1);
+  rows(c, D, [[8, 2, 11], [9, 3, 9]]);
+  px(c, '#fff', 3, 5, 3, 3); px(c, '#fff', 8, 5, 3, 3); px(c, DARK, 4, 6, 2, 2); px(c, DARK, 8, 6, 2, 2);
+  px(c, DARK, 3, 4, 2, 1); px(c, DARK, 5, 5, 1, 1); px(c, DARK, 9, 4, 2, 1); px(c, DARK, 8, 5, 1, 1);   // angry brows
+  px(c, DARK, 5, 9, 4, 1);
+  px(c, '#ffe066', 6, 10, 2, 1); px(c, '#ffe066', 7, 11, 1, 1);   // a little bolt dripping from the belly
+  if (t === 0) { px(c, D, 3, 11, 3, 2); px(c, D, 9, 11, 3, 2); } else { px(c, D, 5, 11, 3, 2); px(c, D, 8, 11, 3, 2); }
+  return outlined(cv);
+}
+function makeHawk(frame) { // a storm hawk, wings flapping
+  const cv = mk(17, 13), c = cv.getContext('2d');
+  const B = '#4f6bb0', L = '#7f98d8', D = '#2b3a70', BEAK = '#ffb703', DARK = '#241326';
+  if (frame === 0) rows(c, L, [[4, 8, 5], [3, 9, 5], [2, 10, 5], [1, 11, 4], [0, 12, 3]]);
+  else rows(c, L, [[8, 8, 6], [9, 9, 6], [10, 10, 5], [11, 11, 4], [12, 12, 3]]);
+  rows(c, B, [[5, 4, 9], [6, 3, 11], [7, 3, 10], [8, 4, 8]]);
+  rows(c, '#e6ecff', [[7, 5, 6], [8, 5, 5]]);
+  rows(c, D, [[5, 13, 4], [6, 13, 4]]);   // tail
+  rows(c, B, [[3, 2, 5], [4, 1, 6], [5, 1, 4], [6, 1, 3]]);   // head
+  px(c, BEAK, 0, 5, 2, 2); px(c, '#e07a00', 0, 6, 2, 1);
+  px(c, '#fff', 3, 4, 2, 2); px(c, DARK, 3, 5, 1, 1); px(c, DARK, 2, 3, 3, 1);
+  return outlined(cv);
+}
+function makeZap(frame) { // a crackling spark ball (cannot be stomped)
+  const cv = mk(14, 14), c = cv.getContext('2d');
+  c.save(); c.translate(7, 7); c.rotate(frame * 0.4);
+  c.fillStyle = '#ffe066'; c.beginPath();
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, r = i % 2 ? 3.4 : 7; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  c.closePath(); c.fill(); c.restore();
+  snapAlpha(cv);
+  px(c, '#ff9f1c', 4, 4, 6, 6); px(c, '#fff6b0', 5, 5, 4, 4); px(c, '#ffffff', 6, 6, 2, 2);
+  return outlined(cv);
+}
+
+// ---------- World 3 boss: the Thunderbird (32x32, facing left). frame 2 = wings up, beak open, crackling ----------
+export function makeStorm(frame) {
+  const cv = mk(32, 32), c = cv.getContext('2d');
+  const B = '#3d4a8a', B2 = '#2a3466', L = '#7a8fe0', W = '#eef1ff', W2 = '#c4cdf0', OR = '#ffb703', OR2 = '#e07a00', Y = '#ffe066', DARK = '#241326';
+  const b = frame === 1 ? 1 : 0;
+  px(c, B2, 25, 14 + b, 6, 3); px(c, B, 26, 17 + b, 6, 3); px(c, L, 26, 11 + b, 5, 3); px(c, Y, 29, 11 + b, 3, 1); px(c, Y, 30, 14 + b, 2, 1);   // tail feathers
+  ell(c, B2, 17, 21 + b, 11, 9); ell(c, B, 16, 19 + b, 10, 8);
+  ell(c, W2, 13, 23 + b, 6, 5); ell(c, W, 12, 22 + b, 5, 4);
+  if (frame === 2) {   // wings up and crackling
+    poly(c, L, [[14, 14], [17, 2], [24, 0], [28, 12], [22, 18]]); poly(c, B, [[16, 14], [19, 5], [23, 4], [25, 13]]);
+    px(c, Y, 20, 0, 2, 3); px(c, '#fff', 21, 1, 1, 2); px(c, Y, 27, 4, 2, 2); px(c, Y, 14, 2, 2, 2);
+  } else {
+    ell(c, L, 20, 19 + b, 6, 5); ell(c, B, 21, 20 + b, 5, 4); px(c, B2, 17, 22 + b, 9, 1); px(c, W2, 16, 18 + b, 3, 1);
+  }
+  ell(c, B, 9, 11 + b, 7, 7);
+  poly(c, Y, [[8, 0 + b], [12, 0 + b], [10, 4 + b], [13, 4 + b], [6, 10 + b], [8, 5 + b], [5, 5 + b]]);   // lightning crest
+  px(c, '#fff', 9, 1 + b, 1, 2);
+  if (frame === 2) { px(c, OR, 0, 9, 5, 2); px(c, OR2, 0, 10, 5, 1); px(c, OR, 0, 13, 5, 2); px(c, OR2, 0, 14, 5, 1); px(c, Y, 1, 11, 4, 2); px(c, '#fff', 2, 11, 2, 1); }
+  else { px(c, OR, 0, 11 + b, 6, 3); px(c, OR2, 0, 13 + b, 6, 1); px(c, DARK, 0, 11 + b, 6, 1); px(c, OR2, 0, 14 + b, 2, 2); }
+  px(c, '#fff', 8, 8 + b, 3, 3); px(c, DARK, 8, 9 + b, 2, 2);
+  px(c, DARK, 11, 6 + b, 2, 1); px(c, DARK, 9, 7 + b, 2, 1); px(c, DARK, 7, 8 + b, 2, 1);   // angry brow
+  px(c, OR, 13, 28, 2, 3); px(c, OR, 20, 28, 2, 3); px(c, OR, 11, 31, 5, 1); px(c, OR, 18, 31, 5, 1);
+  return outlined(cv);
+}
+function makeFeather() { // a stiff storm feather, pointing left (it is thrown to the left)
+  const cv = mk(14, 7), c = cv.getContext('2d');
+  poly(c, '#ffe066', [[0, 3], [4, 0], [13, 2], [13, 4], [4, 6]]); px(c, '#fff6b0', 3, 2, 8, 1); px(c, '#ff9f1c', 4, 3, 9, 1); px(c, '#fff', 1, 3, 2, 1);
+  return outlined(cv);
+}
+function makeOrb() { // a ball of lightning (what a bolt turns into when it is thrown back)
+  const cv = mk(10, 10), c = cv.getContext('2d');
+  ell(c, '#ffb703', 5, 5, 4, 4); ell(c, '#ffe066', 5, 5, 3, 3); px(c, '#ffffff', 4, 4, 2, 2);
+  px(c, '#ffe066', 0, 4, 2, 1); px(c, '#ffe066', 8, 5, 2, 1); px(c, '#ffe066', 4, 0, 1, 2); px(c, '#ffe066', 5, 8, 1, 2);
+  return outlined(cv);
+}
+// the Thunderbird's lightning strike: a warning ring on the floor, then a bolt from the sky (x = centre, gy = floor y)
+export function drawStormBolt(g, x, gy, t, warn, strike) {
+  if (t < warn) {
+    const k = t / warn, blink = Math.floor(t / 4) % 2;
+    g.globalAlpha = 0.25 + 0.35 * k;
+    px(g, '#ffe066', x - 1, 0, 2, gy);   // a faint beam from the clouds
+    g.globalAlpha = 1;
+    for (let i = 0; i < 3; i++) px(g, blink ? '#ffffff' : '#ffe066', x - 9 + i * 2 + Math.round(k * 3), gy - 1 - i, 18 - i * 4 - Math.round(k * 6), 1);
+    px(g, '#ff4d6d', x - 1, gy - 14 - blink * 2, 2, 5); px(g, '#ff4d6d', x - 1, gy - 7 - blink * 2, 2, 2);   // a "!" above the spot
+    return;
+  }
+  const k = (t - warn) / strike;
+  g.globalAlpha = 0.28 * (1 - k); px(g, '#fff6b0', x - 8, 0, 16, gy); g.globalAlpha = 1;
+  boltShape(g, x, 0, gy, '#ffe066', 5); boltShape(g, x + 1, 0, gy, '#ffffff', 2);
+  px(g, '#ffe066', x - 12, gy - 3, 24, 3); px(g, '#fff', x - 6, gy - 3, 12, 2);
 }

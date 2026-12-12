@@ -3,7 +3,7 @@
 // Nothing here leaves the device (the CSV is only downloaded when a grown-up asks for it).
 
 const KIND_ORDER = ['trace', 'count', 'missing', 'multi', 'after', 'before', 'between', 'bigger', 'smaller', 'order', 'add', 'sub', 'sum3'];
-const BUCKETS = [[1, 5], [6, 10], [11, 15], [16, 20], [21, 30], [31, 40], [41, 50]];
+const BUCKETS = [[1, 5], [6, 10], [11, 15], [16, 20], [21, 30], [31, 40], [41, 50], [51, 60], [61, 70], [71, 80], [81, 90], [91, 100]];
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -136,6 +136,10 @@ export function openParent(ctx) {
           const url = URL.createObjectURL(new Blob([csv(save.log || [])], { type: 'text/csv' })), x = h('a', { href: url, download: 'numja-progress.csv' });
           document.body.append(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
         } }, '\u2b07 ' + tr('p_csv')),
+        (() => {   // calm mode: no screen shake or flashes
+          const b = h('button', { class: 'p-btn', type: 'button', title: tr('calm_hint'), onclick: () => { save.calm = !save.calm; persist(); b.textContent = '\ud83c\udf3f ' + tr(save.calm ? 'calm_on' : 'calm_off'); } }, '\ud83c\udf3f ' + tr(save.calm ? 'calm_on' : 'calm_off'));
+          return b;
+        })(),
         h('button', { class: 'p-btn danger', type: 'button', onclick: () => { resetRow.hidden = false; resetRow.scrollIntoView({ block: 'nearest' }); } }, tr('p_reset')),
         h('button', { class: 'p-btn go', type: 'button', onclick: close }, tr('p_close')))));
   }

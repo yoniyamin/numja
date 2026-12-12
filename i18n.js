@@ -1,12 +1,13 @@
 export const GAME_NAME = 'Numja';
 
-// ---- number words (0-99), so the game can read any number aloud ----
+// ---- number words (0-100), so the game can read any number aloud ----
 const EN_U = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const EN_T = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 const ES_U = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
 const ES_T = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
 export function numWord(lang, n) {
-  n = Math.max(0, Math.min(99, n | 0));
+  n = Math.max(0, Math.min(100, n | 0));
+  if (n === 100) return lang === 'es' ? 'cien' : 'one hundred';
   if (lang === 'es') {
     if (n < 30) return ES_U[n];
     const t = Math.floor(n / 10), u = n % 10; return u ? `${ES_T[t]} y ${ES_U[u]}` : ES_T[t];
@@ -17,7 +18,7 @@ export function numWord(lang, n) {
 
 export const STR = {
   en: {
-    title: GAME_NAME, sub: 'Ninja math adventure: run, jump and learn the numbers 1 to 50!', start: 'Play!',
+    title: GAME_NAME, sub: 'Ninja math adventure: run, jump and learn the numbers 1 to 100!', start: 'Play!',
     keys: 'Arrows / A D to move · Space to jump · or use touch buttons',
     map_title: 'Choose a mission', play: 'Play', locked: 'Locked', nums: 'Numbers {a}–{b}',
     find: 'Find', level: 'Level {n}', collect_hint: 'Jump to collect the numbers in order!',
@@ -44,16 +45,24 @@ export const STR = {
     diff_easy: 'Easy', diff_normal: 'Normal', diff_hard: 'Hard', diff_label: 'Difficulty', recommended: 'Suggested next',
     q_add: 'What is {a} + {b}?', q_sub: 'What is {a} − {b}?', q_sum3: 'What is {a} + {b} + {c}?',
     // worlds
-    world: 'World {n}', world1: 'Ninja Lands', world2: 'Lava Realm', world_locked: 'Clear all 5 World 1 missions to unlock!',
-    world_clear: 'World cleared!', world2_unlocked: 'New world unlocked: the Lava Realm!', to_world2: 'To World 2',
+    world: 'World {n}', world1: 'Ninja Lands', world2: 'Lava Realm', world3: 'Sky Kingdom',
+    world_locked2: 'Clear all 5 World 1 missions to unlock!', world_locked3: 'Clear all 5 World 2 missions to unlock!',
+    world_clear: 'World cleared!', world2_unlocked: 'New world unlocked: the Lava Realm!', world3_unlocked: 'New world unlocked: the Sky Kingdom!',
+    to_world2: 'To World 2', to_world3: 'To World 3',
     grownups: 'Grown-ups',
     // bosses
-    boss_name_chicken: 'Fire Chicken', boss_name_fried: 'Crispy Fried Chicken',
+    boss_name_chicken: 'Fire Chicken', boss_name_fried: 'Crispy Fried Chicken', boss_name_storm: 'Thunderbird',
     boss_hint_chicken: 'Dodge the fire! Grab eggs and throw them, or answer when you get hit.',
     boss_hint_fried: 'Dodge the hot potatoes! Grab eggs and throw them, or answer when you get hit.',
+    boss_hint_storm: 'Run away from the flashing spot before lightning strikes! Dodge the feathers, grab eggs and throw them, or answer when you get hit.',
     boss_q: 'Boss question!', boss_hit: 'Boss hit!', boss_ouch: 'Ouch! The boss is weaker!', boss_back: 'Right back at you!', boss_rage: 'The boss is furious!', boss_miss: 'Oops! You lose a heart',
     boss_win: 'Boss defeated!', boss_lost: 'Oh no!', boss_lost_sub: 'The boss is tough. Take a breath and try again, you can do it!',
     got_eggs: 'Eggs! Throw them at the boss!', boss_left: 'Boss', hearts: 'Lives',
+    // World 3 traps and the secret rainbow slide
+    bridge_fall: 'The bridge closed! -5 s', secret_hint: 'Throw a star at the target block!', secret_open: 'A secret door!',
+    slide_title: 'Rainbow slide!', slide_hud: 'Calm dots', dots_q: 'Count the dots!', dots_nice: 'They are friendly now!', dots_oops: 'Not quite. Try again!',
+    dots_miss: 'Oops! Not that many', slide_done: 'Slide bonus: +{n} coins!', secs_left: 'sec',
+    calm_on: 'Calm mode: ON', calm_off: 'Calm mode: off', calm_hint: 'Calm mode: no screen shake or flashes',
     // parent page
     p_gate_title: 'For grown-ups only', p_gate_q: 'To enter, solve: {a} + {b} =', p_gate_go: 'Enter', p_gate_bad: 'Not quite, try again',
     p_title: 'Grown-ups corner', p_sub: 'How your child is doing. This information stays on this device only.',
@@ -80,7 +89,7 @@ export const STR = {
     tip_order: 'Write numbers on cards, shuffle them and let your child put them in a row.',
   },
   es: {
-    title: GAME_NAME, sub: 'Aventura ninja de mates: ¡corre, salta y aprende los números del 1 al 50!', start: '¡Jugar!',
+    title: GAME_NAME, sub: 'Aventura ninja de mates: ¡corre, salta y aprende los números del 1 al 100!', start: '¡Jugar!',
     keys: 'Flechas / A D para moverte · Espacio para saltar · o usa los botones táctiles',
     map_title: 'Elige una misión', play: 'Jugar', locked: 'Bloqueado', nums: 'Números {a}–{b}',
     find: 'Busca', level: 'Nivel {n}', collect_hint: '¡Salta para recoger los números en orden!',
@@ -106,15 +115,22 @@ export const STR = {
     hud_shield: 'Escudo', hud_spring: 'Resorte', hud_magnet: 'Imán', hud_ninja: 'Amigo', hud_car: 'Coche', hud_fart: 'Cohete', hud_hammer: 'Martillo',
     diff_easy: 'Fácil', diff_normal: 'Normal', diff_hard: 'Difícil', diff_label: 'Dificultad', recommended: 'Siguiente sugerido',
     q_add: '¿Cuánto es {a} + {b}?', q_sub: '¿Cuánto es {a} − {b}?', q_sum3: '¿Cuánto es {a} + {b} + {c}?',
-    world: 'Mundo {n}', world1: 'Tierras Ninja', world2: 'Reino de Lava', world_locked: '¡Supera las 5 misiones del Mundo 1 para desbloquearlo!',
-    world_clear: '¡Mundo superado!', world2_unlocked: '¡Nuevo mundo desbloqueado: el Reino de Lava!', to_world2: 'Al Mundo 2',
+    world: 'Mundo {n}', world1: 'Tierras Ninja', world2: 'Reino de Lava', world3: 'Reino del Cielo',
+    world_locked2: '¡Supera las 5 misiones del Mundo 1 para desbloquearlo!', world_locked3: '¡Supera las 5 misiones del Mundo 2 para desbloquearlo!',
+    world_clear: '¡Mundo superado!', world2_unlocked: '¡Nuevo mundo desbloqueado: el Reino de Lava!', world3_unlocked: '¡Nuevo mundo desbloqueado: el Reino del Cielo!',
+    to_world2: 'Al Mundo 2', to_world3: 'Al Mundo 3',
     grownups: 'Adultos',
-    boss_name_chicken: 'Pollo de Fuego', boss_name_fried: 'Pollo Frito Crujiente',
+    boss_name_chicken: 'Pollo de Fuego', boss_name_fried: 'Pollo Frito Crujiente', boss_name_storm: 'Pájaro del Trueno',
     boss_hint_chicken: '¡Esquiva el fuego! Coge huevos y lánzalos, o responde cuando te golpee.',
     boss_hint_fried: '¡Esquiva las patatas calientes! Coge huevos y lánzalos, o responde cuando te golpee.',
+    boss_hint_storm: '¡Corre del punto que parpadea antes de que caiga el rayo! Esquiva las plumas, coge huevos y lánzalos, o responde cuando te golpee.',
     boss_q: '¡Pregunta del jefe!', boss_hit: '¡Jefe golpeado!', boss_ouch: '¡Ay! ¡El jefe está más débil!', boss_back: '¡Te lo devuelvo!', boss_rage: '¡El jefe está furioso!', boss_miss: '¡Ups! Pierdes un corazón',
     boss_win: '¡Jefe derrotado!', boss_lost: '¡Oh no!', boss_lost_sub: 'El jefe es duro. Respira y vuelve a intentarlo, ¡tú puedes!',
     got_eggs: '¡Huevos! ¡Lánzalos al jefe!', boss_left: 'Jefe', hearts: 'Vidas',
+    bridge_fall: '¡El puente se cerró! -5 s', secret_hint: '¡Lanza una estrella al bloque diana!', secret_open: '¡Una puerta secreta!',
+    slide_title: '¡Tobogán arcoíris!', slide_hud: 'Puntos calmados', dots_q: '¡Cuenta los puntos!', dots_nice: '¡Ahora son amigables!', dots_oops: 'Casi. ¡Inténtalo otra vez!',
+    dots_miss: '¡Ups! No son tantos', slide_done: 'Bonus del tobogán: +{n} monedas', secs_left: 's',
+    calm_on: 'Modo calma: SÍ', calm_off: 'Modo calma: no', calm_hint: 'Modo calma: sin temblores ni destellos',
     p_gate_title: 'Solo para adultos', p_gate_q: 'Para entrar, resuelve: {a} + {b} =', p_gate_go: 'Entrar', p_gate_bad: 'No es correcto, inténtalo otra vez',
     p_title: 'Rincón de adultos', p_sub: 'Cómo va tu hijo o hija. Esta información solo se guarda en este dispositivo.',
     p_questions: 'Preguntas respondidas', p_accuracy: 'Acierto a la primera', p_avg: 'Tiempo medio', p_last: 'Última partida', p_never: 'Aún no hay datos', p_no_data: 'Juega unos niveles y vuelve para ver el informe.',

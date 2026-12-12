@@ -1,8 +1,8 @@
-import { mulberry32, shuffle, BLOCK_KINDS_W2 } from './quiz.js';
+import { mulberry32, shuffle, BLOCK_KINDS_W2, BLOCK_KINDS_W3 } from './quiz.js';
 import { CHUNKS } from './chunks.js';
 
 export const TILE = 16, ROWS = 17, GROUND = 14;
-export const T = { EMPTY: 0, GRASS: 1, DIRT: 2, BRICK: 3, QBLOCK: 4, USED: 5, PIPE: 6, HARD: 7, PLAT: 8 };
+export const T = { EMPTY: 0, GRASS: 1, DIRT: 2, BRICK: 3, QBLOCK: 4, USED: 5, PIPE: 6, HARD: 7, PLAT: 8, BRIDGE: 9, TARGET: 10 };   // BRIDGE: a rainbow bridge tile (World 3: it fades away and returns); TARGET: a block that opens a secret door when a star hits it
 
 const seq = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
@@ -17,7 +17,13 @@ const POOL_W2 = [
   { kind: 'shield', w: 1 }, { kind: 'ninja', w: 2 }, { kind: 'fart_box', w: 1 }, { kind: 'hammer', w: 2 },
 ];
 
-// Two worlds of five levels each. Per-level layout profiles make each mission feel distinct.
+// World 3 (sky): no car (nothing to drive on), more springs and jetpacks
+const POOL_W3 = [
+  { kind: 'flower', w: 2 }, { kind: 'star', w: 2 }, { kind: 'spring', w: 3 }, { kind: 'magnet', w: 2 }, { kind: 'hourglass', w: 2 },
+  { kind: 'shield', w: 2 }, { kind: 'ninja', w: 2 }, { kind: 'fart_box', w: 3 }, { kind: 'hammer', w: 1 },
+];
+
+// Three worlds of five levels each. Per-level layout profiles make each mission feel distinct.
 export const LEVELS = [
   { id: 1, world: 1, num: 1, theme: 'bamboo', seed: 7, layoutId: 'meadow', targets: seq(1, 5), range: [1, 5], zero: false, time: 180, foes: ['oni'],
     segs: ['flat', 'blocks', 'gap', 'enemy', 'pipe', 'treetops', 'pyramid'], segWeights: { flat: 3, blocks: 2, gap: 1, enemy: 1, pipe: 1, treetops: 2, pyramid: 1 },
@@ -73,17 +79,44 @@ export const LEVELS = [
     blockPattern: 'inferno', coinDensity: 1.2, challenge: ['trace', 'multi', 'between', 'order', 'bigger', 'sum3', 'add'],
     powerPool: POOL_W2,
     name: { en: 'Demon Castle', es: 'Castillo Demonio' } },
+  // ---- World 3: the Sky Kingdom (51 to 100, counting by 5s and 10s, adding and subtracting inside 100) ----
+  { id: 11, world: 3, num: 1, theme: 'cloud', seed: 131, layoutId: 'meadow3', targets: seq(51, 55), range: [51, 60], zero: false, time: 200, foes: ['puff', 'hawk'], blockKinds: BLOCK_KINDS_W3, within: 100, sky: true,
+    segs: ['flat', 'blocks', 'enemy', 'islands', 'cloudsteps', 'treetops'], segWeights: { flat: 1, blocks: 2, enemy: 1, islands: 4, cloudsteps: 4, treetops: 1 }, secret: true,
+    blockPattern: 'wide', coinDensity: 1.0, challenge: ['trace', 'missing', 'after', 'bigger'],
+    powerPool: POOL_W3,
+    name: { en: 'Cloud Meadow', es: 'Prado de Nubes' } },
+  { id: 12, world: 3, num: 2, theme: 'rainbow', seed: 149, layoutId: 'fives', targets: [55, 60, 65, 70, 75], range: [50, 80], step: 5, zero: false, time: 210, foes: ['puff', 'hawk'], blockKinds: BLOCK_KINDS_W3, within: 100, sky: true,
+    segs: ['flat', 'blocks', 'enemy', 'skybridge', 'rainbow', 'islands', 'cloudsteps', 'gates'], segWeights: { flat: 1, blocks: 2, enemy: 1, skybridge: 2, rainbow: 2, islands: 2, cloudsteps: 2, gates: 3 }, secret: true,
+    blockPattern: 'alt', coinDensity: 1.1, challenge: ['trace', 'missing', 'between', 'order', 'add'],
+    powerPool: POOL_W3,
+    name: { en: 'Rainbow Bridge', es: 'Puente Arcoíris' } },
+  { id: 13, world: 3, num: 3, theme: 'windy', seed: 163, layoutId: 'tens3', targets: [60, 70, 80, 90, 100], range: [10, 100], step: 10, zero: false, time: 220, foes: ['puff', 'hawk', 'zap'], blockKinds: BLOCK_KINDS_W3, within: 100, sky: true,
+    segs: ['flat', 'blocks', 'enemy', 'skybridge', 'cloudtower', 'islands', 'coin_run', 'treetops', 'gates'], segWeights: { flat: 1, blocks: 1, enemy: 2, skybridge: 2, cloudtower: 3, islands: 2, coin_run: 1, treetops: 2, gates: 3 }, secret: true,
+    blockPattern: 'step', coinDensity: 1.2, challenge: ['trace', 'multi', 'between', 'order', 'add'],
+    powerPool: POOL_W3,
+    name: { en: 'Wind Canyon', es: 'Cañón del Viento' } },
+  { id: 14, world: 3, num: 4, theme: 'thunder', seed: 179, layoutId: 'peaks', targets: seq(76, 85), range: [51, 90], zero: false, time: 250, foes: ['puff', 'hawk', 'zap'], blockKinds: BLOCK_KINDS_W3, within: 100, sky: true,
+    segs: ['flat', 'blocks', 'enemy', 'islands', 'cloudsteps', 'skybridge', 'cloudtower', 'rainbow', 'tunnel', 'pyramid', 'gates'], segWeights: { flat: 1, blocks: 1, enemy: 3, islands: 3, cloudsteps: 3, skybridge: 3, cloudtower: 3, rainbow: 2, tunnel: 1, pyramid: 1, gates: 4 }, secret: true,
+    blockPattern: 'dense', coinDensity: 1.1, challenge: ['trace', 'multi', 'between', 'order', 'add', 'sub'],
+    powerPool: POOL_W3,
+    name: { en: 'Thunder Peaks', es: 'Picos del Trueno' } },
+  { id: 15, world: 3, num: 5, theme: 'citadel', seed: 197, layoutId: 'storm', targets: seq(91, 100), range: [51, 100], zero: false, time: 260, foes: ['puff', 'hawk', 'zap'], blockKinds: BLOCK_KINDS_W3, within: 100, sky: true, boss: 'storm',
+    segs: ['flat', 'blocks', 'enemy', 'islands', 'cloudsteps', 'skybridge', 'cloudtower', 'rainbow', 'coin_run', 'plateau', 'gates'], segWeights: { flat: 1, blocks: 1, enemy: 3, islands: 3, cloudsteps: 3, skybridge: 3, cloudtower: 3, rainbow: 3, coin_run: 1, plateau: 2, gates: 5 }, secret: true,
+    blockPattern: 'inferno', coinDensity: 1.2, challenge: ['trace', 'multi', 'between', 'order', 'bigger', 'add', 'sub'],
+    powerPool: POOL_W3,
+    name: { en: 'Storm Citadel', es: 'Ciudadela de la Tormenta' } },
 ];
 export const LEVELS_PER_WORLD = 5;
 export const worldLevels = w => LEVELS.filter(l => l.world === w);
 
 const PITS = new Set(['gap', 'platforms', 'stepping']);
 export const CHUNK_SEGS = Object.keys(CHUNKS);   // segment types stamped from chunks.js (Mario-inspired layouts)
-export const FLY = new Set(['bat', 'skull']);
-export const NOSTOMP = new Set(['spike', 'podo']);
+export const FLY = new Set(['bat', 'skull', 'hawk']);
+export const NOSTOMP = new Set(['spike', 'podo', 'zap']);
 const FOE = {
   oni: { w: 12, h: 14, vx: 0.4 }, kappa: { w: 12, h: 13, vx: 0.5 }, bat: { w: 14, h: 10, vx: 0.6 }, spike: { w: 12, h: 12, vx: 0.75 },
   ember: { w: 12, h: 14, vx: 0.5 }, slime: { w: 13, h: 12, vx: 0.4 }, skull: { w: 14, h: 12, vx: 0.65 }, podo: { w: 11, h: 13, vx: 0 },
+  puff: { w: 13, h: 12, vx: 0.45 }, hawk: { w: 15, h: 11, vx: 0.7 }, zap: { w: 12, h: 12, vx: 0.8 },   // sky: storm puff, hawk, spark ball
 };
 
 function weightedSegOrder(rnd, spec, nSeg) {
@@ -138,7 +171,7 @@ export function buildLevel(spec, runSeed = spec.seed) {
   const nSeg = spec.targets.length;
   const maxCols = 48 + nSeg * 30;
   const grid = Array.from({ length: ROWS }, () => new Uint8Array(maxCols));
-  const bubbles = [], qblocks = [], enemies = [], coins = [], checkpoints = [];
+  const bubbles = [], qblocks = [], enemies = [], coins = [], checkpoints = [], bridges = [], segInfo = [];
   const Y = GROUND * TILE;
   const cdens = spec.coinDensity ?? 1;
   const set = (x, y, t) => { if (x >= 0 && x < maxCols && y >= 0 && y < ROWS) grid[y][x] = t; };
@@ -180,10 +213,16 @@ export function buildLevel(spec, runSeed = spec.seed) {
       else if (k === '?') { set(gx, gy, T.QBLOCK); qblocks.push({ tx: gx, ty: gy }); }
       else if ('<>[]'.includes(k)) set(gx, gy, T.PIPE);
       else if (k === 'P') set(gx, gy, T.PLAT);
+      else if (k === 'R') set(gx, gy, T.BRIDGE);
       else if (k === 'o') coins.push({ x: gx * TILE + 8, y: gy * TILE + 6, got: false });
       else if (k === 'A' || k === 'B') marks[k] = [gx * TILE + 8, gy * TILE + 2];
       else if (k === 'E') walk.push([gx, gy]);
       else if (k === 'F') fly.push([gx, gy]);
+    }
+    for (let i = 0; i < H; i++) for (let x = 0; x < W; x++) {   // every run of R tiles is one rainbow bridge that opens and closes as a whole
+      if (rows[i][x] !== 'R' || (x > 0 && rows[i][x - 1] === 'R')) continue;
+      let e = x; while (e + 1 < W && rows[i][e + 1] === 'R') e++;
+      bridges.push({ x0: c0 + x, x1: c0 + e, row: top + i });
     }
     pair(n, marks.A, marks.B, ch.route ? ch.route[0] : false, ch.route ? ch.route[1] : false);
     for (const [gx, gy] of walk) {   // a walker patrols up to 3 tiles each way along the floor it stands on
@@ -200,6 +239,10 @@ export function buildLevel(spec, runSeed = spec.seed) {
 
   const order = weightedSegOrder(rnd, spec, nSeg);
   if (!order.includes('blocks') && nSeg > 1) order[1 + Math.floor(rnd() * (nSeg - 1))] = 'blocks';
+  if (spec.segs.includes('gates') && !order.includes('gates') && nSeg > 2) {   // a World 3 level that has rainbow gates always has at least one
+    const free = []; for (let i = 1; i < nSeg; i++) if (order[i] !== 'blocks') free.push(i);
+    order[free[Math.floor(rnd() * free.length)]] = 'gates';
+  }
 
   ground(0, 14);
   let c = 14, prev = 'start';
@@ -211,6 +254,7 @@ export function buildLevel(spec, runSeed = spec.seed) {
     if (type === prev || (PITS.has(type) && PITS.has(prev))) type = type === 'blocks' ? 'blocks' : 'flat';
     if (type === 'blocks' && prev === 'blocks') type = 'flat';
     if (i % 3 === 2) checkpoints.push((c + 1) * TILE);
+    segInfo.push({ type, c0: c });
     switch (type) {
       case 'flat': {
         const len = 11 + Math.floor(rnd() * 3);
@@ -285,7 +329,7 @@ export function buildLevel(spec, runSeed = spec.seed) {
         coinRow((c + 9) * TILE, Y - 14, 4);
         c += 12; break;
       }
-      case 'pipegarden': case 'stepping': case 'treetops': case 'pyramid': case 'tunnel': case 'qtiers': case 'plateau':
+      default:   // every other segment type is a layout chunk from chunks.js (pipegarden, stepping, treetops ... and the World 3 sky chunks)
         c += stamp(type, c, n); break;
     }
     prev = type;
@@ -293,5 +337,33 @@ export function buildLevel(spec, runSeed = spec.seed) {
   ground(c, c + 18);
   while (enemies.length < 2) foe(groundFoes[enemies.length % groundFoes.length], (c + 3.5 + enemies.length) * TILE, (c + 1) * TILE, (c + 8) * TILE);
   const flagX = (c + 8) * TILE, castleX = (c + 12) * TILE, cols = c + 18;
-  return { cols, grid: grid.map(r => r.slice(0, cols)), bubbles, qblocks, enemies, coins, checkpoints, flagX, castleX, spec, chunks: placed };
+  // A secret: in the first "blocks" stretch a target block waits at the end (hit it with a shuriken star and a rainbow-slide door appears),
+  // and the last ? block of that stretch always holds the shuriken flower, so the secret can always be opened.
+  let secret = null;
+  if (spec.secret) {
+    const seg = segInfo.find(s => s.type === 'blocks');
+    if (seg) {
+      const q = qblocks.filter(b => b.ty === 10 && b.tx >= seg.c0 + 4 && b.tx <= seg.c0 + 8).sort((a, b) => b.tx - a.tx)[0];
+      if (q) { q.kind = 'flower'; set(seg.c0 + 12, GROUND - 1, T.TARGET); secret = { tx: seg.c0 + 12, ty: GROUND - 1, flowerAt: q.tx }; }
+    }
+  }
+  return { cols, grid: grid.map(r => r.slice(0, cols)), bubbles, qblocks, enemies, coins, checkpoints, flagX, castleX, spec, chunks: placed, bridges, secret };
+}
+
+// The secret rainbow slide: a long flat rainbow with evil groups of dots (Kumon style) that must be counted. Seeded like buildLevel.
+export function buildSlide(spec, runSeed = 1) {
+  const rnd = mulberry32((runSeed * 2246822519 + spec.id * 977) >>> 0), cols = 170, Y = GROUND * TILE;
+  const grid = Array.from({ length: ROWS }, () => new Uint8Array(cols));
+  for (let x = 0; x < cols; x++) grid[GROUND][x] = T.BRIDGE;
+  const groups = 3 + (spec.num >= 3 ? 1 : 0) + (spec.num >= 5 ? 1 : 0), top = Math.min(20, 8 + 3 * spec.num);
+  const enemies = [], coins = [];
+  for (let i = 0; i < groups; i++) {
+    const t = groups === 1 ? 1 : i / (groups - 1), lo = 2 + Math.round(t * (top - 8)), hi = Math.min(top, lo + 5);
+    const n = lo + Math.floor(rnd() * (hi - lo + 1)), per = Math.min(5, n), rows = Math.ceil(n / 5), w = per * 11, h = rows * 11;
+    const tx = 30 + i * 26 + Math.floor(rnd() * 4), x = tx * TILE;
+    enemies.push({ type: 'dots', n, x, y: Y - h, baseY: Y - h, w, h, vx: 0, vy: 0, minX: x, maxX: x, alive: true, nice: false, cd: 0, sq: 0, t: Math.floor(rnd() * 60), air: false });
+    for (let k = 0; k < 7; k++) { const a = (k / 6) * Math.PI; coins.push({ x: x + w / 2 + Math.cos(Math.PI - a) * (w / 2 + 20), y: Y - h - 12 - Math.sin(a) * 34, got: false }); }   // a coin arc to jump along
+  }
+  for (let x = 8; x < cols - 14; x += 3) if (!enemies.some(e => Math.abs(x * TILE - e.x) < 120)) coins.push({ x: x * TILE, y: Y - 14, got: false });
+  return { cols, grid, bubbles: [], qblocks: [], enemies, coins, checkpoints: [], flagX: (cols - 10) * TILE, castleX: (cols - 6) * TILE, spec, chunks: [], bridges: [], secret: null };
 }

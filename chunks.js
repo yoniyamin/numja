@@ -3,7 +3,8 @@
 // The patterns here are inspired by the Super Mario Bros level data in TheVGLC
 // (https://github.com/TheVGLC/TheVGLC, MIT licence, (c) 2016 Adam Summerville, Santiago Ontanon, Sam Snodgrass):
 // the pipe garden of 6-2, the one-tile pit rhythm of 8-1, the floating treetops of 1-3 / 3-3, the stair pyramids of
-// 1-1 / 4-1, the brick-ceiling corridors of 1-2 / 4-2 and the raised ledges of 2-1. They are re-drawn from scratch and
+// 1-1 / 4-1, the brick-ceiling corridors of 1-2 / 4-2, the raised ledges of 2-1 and (World 3) the cloud islands of
+// 3-3 / 5-3 / 6-3. They are re-drawn from scratch and
 // clamped to what Numja's pig can do (jump ~60px = 3.75 tiles high; walls <= 3 tiles, pits <= 3 tiles wide).
 //
 // Format: the character legend of the VGLC Super Mario Bros files, plus a few of our own.
@@ -122,21 +123,146 @@ export const CHUNKS = {
       'XXXXXXXXXXXXXXXXXXXXXX',
     ], route: [false, false] },
   ],
+
+  // ---- World 3, the Sky Kingdom (sky: true): the ground row is mostly empty, the pig hops from cloud to cloud. ----
+  // A fall just means a trip back to the checkpoint planted at the start of the chunk (never a lost heart).
+  // 5-3: islands floating at different heights
+  islands: [
+    { rows: [
+      '----------------A---------------',
+      '------------o---------o---------',
+      '--------F-----------------------',
+      '----------------PP----E--B------',
+      '-----------PPP-------PPP--------',
+      '------PPP----------------PP-----',
+      'XXXX------------------------XXXX',
+    ], sky: true, checkpoint: true },
+    { rows: [
+      '-----------------A---------------',
+      '--------------oo--E---o----------',
+      '-------F---------PPPP---B--------',
+      '------------PP-------------------',
+      '-----------------------PPP-------',
+      '------PPPP-----------------------',
+      'XXXX-------------------------XXXX',
+    ], sky: true, checkpoint: true },
+  ],
+  // 3-3: a staircase of small clouds, up and down again
+  cloudsteps: [
+    { rows: [
+      '------------------A---------------',
+      '----------------------o-----------',
+      '---------F-------------B----------',
+      '------------------PP--------------',
+      '--------------PP-------PP---E-----',
+      '----------PP---------------PPP----',
+      '------PP--------------------------',
+      'XXXX--------------------------XXXX',
+    ], sky: true, checkpoint: true },
+    { rows: [
+      '------------------------------',
+      '-----------A----------B-------',
+      '----------------F-------------',
+      '--------------o----o----------',
+      '-----------PP--------PP-------',
+      '-----------------E------------',
+      '-----PPPP-------PPP-----------',
+      'XXXX----------------------XXXX',
+    ], sky: true, checkpoint: true },
+  ],
+  // 6-3: a rhythm of single clouds with flyers overhead (and a question block cloud)
+  skybridge: [
+    { rows: [
+      '----------------------------------',
+      '--------F-----------F-------------',
+      '--------------A-----------B-------',
+      '------------o---o-----------------',
+      '----------PP------PP------PP------',
+      'XXXX--PP------PP------PP------XXXX',
+    ], sky: true, checkpoint: true },
+    { rows: [
+      '------------------A-------------',
+      '--------------------------------',
+      'S?S---------------------B-------',
+      '-----------------PPP------------',
+      '-----------PPP----------E-------',
+      '-----PPP---------------PPP------',
+      'XXXX------------------------XXXX',
+    ], sky: true, checkpoint: true },
+  ],
+  // 5-3: a brick shelf with a ? block up in the clouds
+  cloudtower: [
+    { rows: [
+      '----------------------------',
+      '----------------------------',
+      '------------ooA-------------',
+      '-----------------S?SSB------',
+      '----------------------------',
+      '---------------------E------',
+      '-----PPPP--PPP--PPPPPPP-----',
+      'XXXX--------------------XXXX',
+    ], sky: true, checkpoint: true },
+    { rows: [
+      '------------------------------',
+      '------------------------------',
+      '------------------?SS---B-----',
+      '-----A------------------------',
+      '------------oo-----E---PPP----',
+      '-----------------PPPPP--------',
+      '-----PPPP---PPPP--------------',
+      'XXXX----------------------XXXX',
+    ], sky: true, checkpoint: true },
+  ],
+  // 6-3: a rainbow arch of clouds, a guard on top
+  rainbow: [
+    { rows: [
+      '----------------A-----------------',
+      '----------------------------------',
+      '--------------oE--o---------------',
+      '--------------PPPP-------B--------',
+      '-----------PP------PP-------------',
+      '--------PP------------PP----------',
+      '-----PP------------------PP-------',
+      'XXXX-------------------------XXXXX',
+    ], sky: true, checkpoint: true },
+  ],
+  // World 3 trap: rainbow bridges (R) that fade out and come back. Crossing is only possible while they are open (the game
+  // flickers them first). For the reachability proof an R counts as solid: the pig can always wait at the edge for it to open.
+  gates: [
+    { rows: [
+      '------------------------------',
+      '------------------------------',
+      '------------------------------',
+      '---A----------------------B---',
+      '------------------------------',
+      '--------ooooo-----------------',
+      'XXXXXXRRRRRRRRXXXXXXXXXXXXXXXX',
+    ], sky: true, checkpoint: true },
+    { rows: [
+      '------------------------------------',
+      '------------------------------------',
+      '------------------------------------',
+      '--A-------------------------B-------',
+      '--------------------F---------------',
+      '-----------oooo---------------------',
+      'XXXXRRRRRRXXXXXXRRRRRRXXXXXXXXXXXXXX',
+    ], sky: true, checkpoint: true },
+  ],
 };
 
-const SOLID = new Set(['X', 'S', '?', '<', '>', '[', ']', 'P']);
-const CHARS = new Set(['-', 'X', 'S', '?', '<', '>', '[', ']', 'P', 'o', 'E', 'F', 'A', 'B']);
+const SOLID = new Set(['X', 'S', '?', '<', '>', '[', ']', 'P', 'R']);
+const CHARS = new Set(['-', 'X', 'S', '?', '<', '>', '[', ']', 'P', 'R', 'o', 'E', 'F', 'A', 'B']);
 
 // Graph check, independent of any bot: can the pig get from the left edge of the chunk to both bubble spots and to the right edge?
 // A "ledge" is a tile with 2 free tiles above it (the pig is 17px tall). From a ledge the pig can reach another ledge that is
 // <= 3 tiles higher, across at most MAXGAP empty columns (numbers derived from JUMPV 5.8 / GRAV 0.28 / MAXV 1.7 in client.js,
 // rounded down for safety). Falling down is always allowed over <= 4 columns.
 const MAXGAP = { '-1': 4, 0: 3, 1: 3, 2: 2, 3: 1 };
-export function chunkReachability(rows) {
+export function chunkReachability(rows, strict = false) {
   const H = rows.length, W = rows[0].length;
   const solid = (x, i) => x >= 0 && x < W && i >= 0 && i < H && SOLID.has(rows[i][x]);
   const ledges = [];   // [x, i] with the floor tile at row i
-  for (let x = 0; x < W; x++) for (let i = 0; i < H; i++) if (solid(x, i) && !solid(x, i - 1) && !solid(x, i - 2)) ledges.push([x, i]);
+  for (let x = 0; x < W; x++) for (let i = 0; i < H; i++) if (solid(x, i) && rows[i][x] !== 'S' && rows[i][x] !== '?' && !solid(x, i - 1) && !solid(x, i - 2)) ledges.push([x, i]);   // (bricks are never counted as a way across: they're a bonus)
   const key = (x, i) => x + ',' + i, seen = new Set(), queue = [];
   for (const [x, i] of ledges) if (x < 3 && i === H - 1) { seen.add(key(x, i)); queue.push([x, i]); }
   while (queue.length) {
@@ -147,8 +273,15 @@ export function chunkReachability(rows) {
       if (up > 3 || gap < 0 && x2 !== x || x2 === x) continue;
       const maxGap = up < 0 ? MAXGAP['-1'] : MAXGAP[up];
       if (gap > maxGap) continue;
-      let clear = true;   // the columns in between must be free at body height of the higher ledge
-      for (let xb = Math.min(x, x2) + 1; xb < Math.max(x, x2) && clear; xb++) for (let r = Math.min(f, f2) - 2; r <= Math.min(f, f2) - 1; r++) if (solid(xb, r)) clear = false;
+      // the whole jump needs head room: every column from take-off to landing must be free from the body height of the higher ledge
+      // down to the lower ledge (a brick shelf right above a cloud would stop the pig from rising high enough)
+      let clear = true;
+      for (let xb = Math.min(x, x2); xb <= Math.max(x, x2) && clear; xb++) {
+        const bottom = xb === x ? f - 1 : xb === x2 ? f2 - 1 : Math.min(f, f2) - 1;   // (a ledge's own tile is solid, of course)
+        for (let r = Math.min(f, f2) - 2; r <= bottom; r++) if (solid(xb, r)) clear = false;
+        // a long jump (2+ empty columns) uses the whole arc, about 4 tiles of rise: a brick shelf over the middle of it would cut the jump short
+        if (strict && gap >= 2 && xb > Math.min(x, x2) && xb < Math.max(x, x2)) for (let r = Math.min(f, f2) - 6; r < Math.min(f, f2) - 2; r++) if (solid(xb, r)) clear = false;
+      }
       if (clear) { seen.add(key(x2, f2)); queue.push([x2, f2]); }
     }
   }
@@ -169,11 +302,13 @@ export function validateChunks() {
       for (const m of ['A', 'B']) if (rows.join('').split(m).length !== 2) errs.push(`${id}: needs exactly one ${m}`);
       const ground = rows[H - 1];
       if (!/^XXX/.test(ground) || !/XXX$/.test(ground)) errs.push(`${id}: needs 3 solid ground tiles at both ends`);
-      let pit = 0; for (const k of ground + 'X') { if (k === 'X') { if (pit > 3) errs.push(`${id}: pit ${pit} tiles wide (max 3)`); pit = 0; } else pit++; }
-      const reach = chunkReachability(rows);
+      // sky chunks have no ground to speak of: the reachability check below is what proves they can be crossed
+      if (!ch.sky) { let pit = 0; for (const k of ground + 'X') { if (k === 'X') { if (pit > 3) errs.push(`${id}: pit ${pit} tiles wide (max 3)`); pit = 0; } else pit++; } }
+      const reach = chunkReachability(rows, !!ch.sky);
       if (!reach.exit) errs.push(`${id}: the right edge can't be reached from the left edge`);
       if (!reach.A) errs.push(`${id}: bubble spot A can't be reached`);
       if (!reach.B) errs.push(`${id}: bubble spot B can't be reached`);
+      for (const row of rows) for (const run of row.match(/R+/g) || []) if (run.length > 8) errs.push(`${id}: a rainbow bridge of ${run.length} tiles is too long to cross while it's open (max 8)`);
       const heights = [];
       for (let x = 0; x < W; x++) { let h = 0; for (let i = H - 2; i >= 0 && SOLID.has(rows[i][x]); i--) h++; heights.push(h); if (h > 3) errs.push(`${id}: column ${x} is ${h} tiles tall (max 3)`); }
       for (let x = 0; x < W; x++) for (let i = 0; i < H; i++) if (rows[i][x] === 'E' && (!SOLID.has(rows[i + 1]?.[x]) || (i === H - 1))) errs.push(`${id}: ground enemy at column ${x} has no floor`);
