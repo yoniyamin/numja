@@ -16,7 +16,7 @@ const TYPES = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
 };
 // only the game itself is served (not server.mjs, package.json, README, ...)
-const PUBLIC = /^\/(index\.html|client\.js|art\.js|i18n\.js|levels\.js|quiz\.js|parent\.js|style\.css|sw\.js|manifest\.webmanifest|kits\/.+|assets\/.+)?$/;
+const PUBLIC = /^\/(index\.html|client\.js|art\.js|i18n\.js|levels\.js|chunks\.js|quiz\.js|parent\.js|style\.css|sw\.js|manifest\.webmanifest|kits\/.+|assets\/.+)?$/;
 
 createServer(async (req, res) => {
   try {

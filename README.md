@@ -16,7 +16,7 @@ English · [Español](#español)
 - **Two bosses.** The **Fire Chicken** (end of World 1) shoots fireballs, and the **Crispy Fried Chicken** (end of World 2) lobs hot potatoes. Every time a boss hits you, you answer a question: a right answer hurts the boss, a wrong one costs you a heart (you have 3). Three hurts defeat the boss, and you can also grab **eggs** from the baskets and throw them at it. If you lose all hearts you simply try the boss again.
 - **A grown-ups page** (the "Grown-ups" button, behind a quick adult sum) with average time per question type, accuracy by type and by number range, the numbers that need practice, tips for home, and print / CSV export / reset.
 - **No lives in the levels, no game over.** Touching an enemy knocks you back and costs **5 seconds**. If the clock runs out, a friendly "Time's up!" screen lets you try again. (The clock stops during boss fights.)
-- **Power-ups** from `?` blocks (varies by level): **shuriken flower** (throw stars), **super star** (~8 s invincibility), **spring shoes**, **coin magnet**, **hourglass** (+15 s), **shield** (blocks one hit), **fart box** (hover boost), **ninja buddy** (auto stars), **hammer** (~10 s — smash floating **brick** blocks from the side or below; `?` blocks still ask questions), and in World 2 **piggy car** (faster, rams enemies; **X** toggles headlights instead of throwing). Pip’s look changes while each power is active (flower, tint, bubble, car, and so on); timed powers **blink in the last ~2 seconds** before they run out.
+- **Power-ups** from `?` blocks (varies by level): **shuriken flower** (throw stars), **super star** (~8 s invincibility), **spring shoes**, **coin magnet**, **hourglass** (+15 s), **shield** (blocks one hit), **fart box / jetpack** (~10 s of steerable flight: ↑ climbs, ↓ dives, let go to hover), **ninja buddy** (auto stars), **hammer** (~10 s — smash floating **brick** blocks from the side or below; `?` blocks still ask questions), and in World 2 **piggy car** (faster, rams enemies; **X** toggles headlights instead of throwing). Only **one power-up is active at a time**: a new pickup replaces the old one (the hourglass is instant, so it replaces nothing). Pip’s look changes while each power is active (flower, tint, bubble, car, and so on); timed powers **blink in the last ~2 seconds** before they run out.
 - **Stuck on a question?** Every quiz (block, gate challenge, or boss) has a **Skip** button and **S** on the keyboard. Skipping gives you a fresh question and does not count that round toward challenge stars; skips are noted in the grown-ups log.
 - **Wrong numbers never trap you.** Decoy bubbles are smaller to touch and are harmless while you are in the air (for example jumping over a hole).
 - **Questions are read aloud** in English or Spanish. Press the speaker button, or **R**, to hear them again.
@@ -100,7 +100,8 @@ PORT=8080 npm start              # macOS / Linux
 | Action | Keyboard | Touch |
 |---|---|---|
 | Move | ← → or **A** **D** | on-screen left / right buttons |
-| Jump | **Space**, ↑ or **W** | jump button |
+| Jump (with the **jetpack**: fly up) | **Space**, ↑ or **W** | jump button |
+| Fly down (**jetpack** only) | ↓ or **S** | ▼ button (appears above jump while the jetpack is on) |
 | Throw a shuriken (flower / ninja buddy) or an egg (boss); in the **piggy car**, **X** toggles headlights | **X**, **J** or **Shift** | throw button (lights in car) |
 | Difficulty on the map | — | Easy / Normal / Hard chips under the world tabs |
 | Pause | **Esc** or **P** | pause button (top right) |

@@ -2,8 +2,9 @@
 import { SafeAudioKit } from './kits/SafeAudioKit.js';
 import { STR, numWord, GAME_NAME } from './i18n.js';
 import { LEVELS, LEVELS_PER_WORLD, worldLevels, FLY, NOSTOMP, buildLevel, buildBossArena, pickFromPool, ARENA_COLS, TILE as TS, ROWS, GROUND, T } from './levels.js';
-import { makeArt, getTheme, PAL, drawDecor, drawGoal, drawCastle, drawCheckpoint, drawCoin, drawLava, drawPipComposite, powerFxVisible, POWER_WARN_TICKS } from './art.js';
+import { makeArt, getTheme, PAL, drawDecor, drawGoal, drawCastle, drawCheckpoint, drawCoin, drawLava, drawPipComposite, drawItemFx, powerFxVisible, POWER_WARN_TICKS } from './art.js';
 import { mulberry32, shuffle, genQuestion, BLOCK_KINDS, BLOCK_KINDS_W2, KINDS } from './quiz.js';
+import { validateChunks } from './chunks.js';
 import { openParent } from './parent.js';
 
 const UW = 960, UH = 544, LW = 320, LH = 181, SC = 3, CAMY = 91;
@@ -309,7 +310,7 @@ setAmb(PAL.map.amb);
 // ---------------- input ----------------
 const keys = new Set();
 let jumpBuf = 0;
-const touch = { left: false, right: false, jump: false };
+const touch = { left: false, right: false, jump: false, down: false };
 const touchPtr = new Map();
 let isTouch = false;
 try { isTouch = matchMedia('(pointer: coarse)').matches; } catch {}
@@ -324,12 +325,13 @@ addEventListener('keydown', e => {
   onKey(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); touch.left = touch.right = touch.jump = false; touchPtr.clear(); if (scene === 'level') { prevScene = 'level'; setScene('pause'); } });
+addEventListener('blur', () => { keys.clear(); touch.left = touch.right = touch.jump = touch.down = false; touchPtr.clear(); if (scene === 'level') { prevScene = 'level'; setScene('pause'); } });
 document.addEventListener('visibilitychange', () => audio.setPaused(document.hidden));
 
 function held(name) {
   if (name === 'left') return keys.has('ArrowLeft') || keys.has('KeyA') || touch.left;
   if (name === 'right') return keys.has('ArrowRight') || keys.has('KeyD') || touch.right;
+  if (name === 'down') return keys.has('ArrowDown') || keys.has('KeyS') || touch.down;   // only used by the jetpack
   return JUMP_KEYS.some(k => keys.has(k)) || touch.jump;
 }
 
@@ -373,11 +375,13 @@ function touchRects() {
     right: { x: ml + sz + 12, y, w: sz, h: sz, label: '\u25b6' },
     jump: { x: innerWidth - mr - sz * 1.35, y: innerHeight - sz * 1.35 - mb, w: sz * 1.35, h: sz * 1.35, label: '\u25b2' },
     throw: { x: innerWidth - mr - sz * 1.35 - sz * 0.95 - 14, y: innerHeight - sz * 0.95 - mb, w: sz * 0.95, h: sz * 0.95, label: '\u2726' },
+    down: { x: innerWidth - mr - sz * 1.15, y: innerHeight - sz * 1.35 - mb - sz * 0.95 - 12, w: sz * 0.95, h: sz * 0.95, label: '\u25bc' },   // jetpack only: sits above the jump button
   };
 }
+const touchKeys = () => { const k = ['left', 'right', 'jump']; if (canThrow()) k.push('throw'); if (R && R.fartT > 0) k.push('down'); return k; };
 function touchHit(e) {
   const r = touchRects();
-  for (const k of (canThrow() ? ['left', 'right', 'jump', 'throw'] : ['left', 'right', 'jump'])) { const b = r[k]; if (e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h) return k; }
+  for (const k of touchKeys()) { const b = r[k]; if (e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h) return k; }
   return null;
 }
 canvas.addEventListener('pointerdown', e => {
@@ -487,7 +491,7 @@ function startLevel(idx) {
     idx, spec, d, th: getTheme(spec.theme), cols: d.cols, grid: d.grid.map(r => r.slice()),
     t: 0, cam: 0, next: 0, coins: 0, quizCount: 0, cool: 0, invuln: 0, banner: 190, flash: 0, timeHit: 0,
     timeLeft: (spec.time + (save.difficulty === 'easy' ? 30 : 0)) * 60, lastSec: spec.time + (save.difficulty === 'easy' ? 30 : 0),
-    flower: false, star: 0, springT: 0, magnetT: 0, shield: false, ninjaT: 0, carT: 0, carLights: true, fartT: 0, fartVy: 0, hammerT: 0, hammerSwing: 0, hourglassFlash: 0,
+    flower: false, star: 0, springT: 0, magnetT: 0, shield: false, ninjaT: 0, carT: 0, carLights: true, fartT: 0, hammerT: 0, hammerSwing: 0, hourglassFlash: 0, jetDir: 0,
     shotCool: 0, items: [], shots: [], eggs: 0, hearts: 3, boss: null, bossLost: false, lava: !!PAL[spec.theme].lava,
     player: { x: 2 * TS, y: GROUND * TS - 17, w: 11, h: 17, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0 },
     bubbles: d.bubbles.map((b, i) => ({ ...b, id: i, taken: false, wob: 0 })),
@@ -516,7 +520,7 @@ function botInput() {
   const p = R.player, out = { left: false, right: true, jump: false, hold: true }, cx = p.x + p.w / 2;
   const want = R.spec.targets[R.next];
   let wb = null;
-  for (const b of R.bubbles) if (!b.taken && b.n === want && (!wb || Math.abs(b.x - cx) < Math.abs(wb.x - cx))) wb = b;
+  for (const b of R.bubbles) if (!b.taken && !b.decoy && b.n === want && (!wb || Math.abs(b.x - cx) < Math.abs(wb.x - cx))) wb = b;   // the real bubble (a decoy that happens to show the same number may be out of reach)
   let bubbleJump = false;
   if (wb) {
     const dx = wb.x - cx;
@@ -528,7 +532,23 @@ function botInput() {
   const gap = p.onGround && !solidAt(Math.floor((fxp + d * 2) / TS), Math.floor((p.y + p.h + 1) / TS));
   let foeJump = false;
   for (const e of R.enemies) if (e.alive && !FLY.has(e.type)) { const ahead = (e.x + e.w / 2 - cx) * d; if (ahead > 6 && ahead < 38 && Math.abs(e.y - p.y) < 22) foeJump = true; }
-  if (p.onGround && (wall || gap || bubbleJump || foeJump)) out.jump = true;
+  // the real bubble is clearly above us: head for the next ledge (1-3 tiles up) on the way to it, and hop onto it
+  let ledgeJump = false;
+  if (wb && p.onGround && p.y + p.h - wb.y > 40) {
+    const dt = wb.x >= cx ? 1 : -1, tx0 = Math.floor(cx / TS), fr = Math.floor((p.y + p.h + 0.5) / TS);
+    let ledge = null;
+    for (let k = 1; k <= 4 && !ledge; k++) for (let up = 1; up <= 3 && !ledge; up++) {
+      const tx = tx0 + dt * k, ty = fr - up;
+      if (solidAt(tx, ty) && !solidAt(tx, ty - 1) && !solidAt(tx, ty - 2)) ledge = { tx, up };
+    }
+    if (ledge) {
+      let head = true; for (let r = fr - 1; r >= fr - 1 - ledge.up - 1; r--) if (solidAt(tx0, r)) head = false;   // no ceiling right above us
+      out.left = dt < 0; out.right = dt > 0;
+      const edge = dt > 0 ? ledge.tx * TS - (p.x + p.w) : p.x - (ledge.tx + 1) * TS;
+      if (head && edge <= 24) ledgeJump = true;
+    }
+  }
+  if (p.onGround && (wall || gap || bubbleJump || foeJump || ledgeJump)) out.jump = true;
   return out;
 }
 
@@ -555,23 +575,61 @@ function updateFoes() {
 function spawnItem(kind, tx, ty) {
   R.items.push({ kind, x: tx * TS + 2, y: ty * TS + 2, w: 12, h: 12, vx: 0, vy: 0, state: 'rise', t: 0, life: kind === 'star' ? 720 : 6000, dir: R.player.face || 1 });
 }
+// What lies ahead of the pig (the next ~19 tiles)? The power-up picker uses this so a reward is useful where it is found.
+function powerContext() {
+  const p = R.player, x0 = p.x, x1 = p.x + 300, cxp = p.x + p.w / 2;
+  const c = { foes: 0, hardCoins: 0, highGoals: 0, pits: 0, bricks: 0, toGate: R.d.flagX - cxp, left: R.spec.targets.length - R.next, timeFrac: R.timeLeft / 60 / (R.spec.time || 180) };
+  for (const e of R.enemies) if (e.alive && e.x + e.w > x0 && e.x < x1) c.foes++;
+  // something is "out of reach" when it hangs high above the floor, or above a pit: nothing to stand on below it
+  const floorBelow = (tx, ty) => { for (let r = Math.max(0, ty); r < ROWS; r++) if (R.grid[r] && R.grid[r][tx]) return r; return -1; };
+  const outOfReach = (x, y) => { const tx = Math.floor(x / TS), ty = Math.floor(y / TS), f = floorBelow(tx, ty); return f < 0 || (f * TS - y) > 56; };
+  for (const k of R.coinsList) if (!k.got && k.x > x0 && k.x < x1 && outOfReach(k.x, k.y)) c.hardCoins++;
+  for (const b of R.bubbles) if (!b.taken && !b.decoy && b.x > x0 && b.x < x1 && outOfReach(b.x, b.y)) c.highGoals++;
+  for (let tx = Math.max(0, Math.floor(x0 / TS)); tx < Math.min(R.cols, Math.ceil(x1 / TS)); tx++) {
+    if (!R.grid[GROUND][tx]) c.pits++;
+    for (let ty = 4; ty < GROUND; ty++) if (R.grid[ty][tx] === T.BRICK) c.bricks++;
+  }
+  return c;
+}
+// how well a power-up fits the situation (0 = useless right now, 1 = neutral, bigger = great)
+const POWER_FIT = {
+  flower: c => 0.25 + 1.1 * Math.min(c.foes, 3),                                           // shuriken: needs something to shoot
+  star: c => 0.5 + 0.7 * Math.min(c.foes, 3) + 0.2 * Math.min(c.pits, 3),
+  ninja: c => c.foes ? 0.5 + 0.9 * Math.min(c.foes, 3) : 0.15,                              // a buddy that fights
+  car_key: c => (c.toGate > 330 ? 0.4 + 0.5 * Math.min(c.foes, 3) : 0),                    // needs a long road
+  magnet: c => (c.hardCoins ? 0.6 + 1.2 * Math.min(c.hardCoins, 4) : 0.05),                // coins you could not grab otherwise
+  spring: c => 0.35 + 1.3 * Math.min(c.highGoals + (c.hardCoins > 2 ? 1 : 0), 2),
+  fart_box: c => 0.25 + 0.9 * Math.min(c.pits, 2) + 0.6 * Math.min(c.highGoals, 2),
+  hammer: c => (c.bricks >= 4 ? 0.6 + 0.12 * Math.min(c.bricks, 12) : 0.1),
+  hourglass: c => (c.timeFrac > 0.7 ? 0.1 : c.timeFrac > 0.4 ? 0.9 : 2.8),
+  shield: c => (c.toGate < 230 || c.left <= 0 ? 0 : 0.3 + 0.8 * Math.min(c.foes, 3)),     // pointless right before the gate
+};
 function pickPowerKind() {
-  const pool = R.spec.powerPool || [{ kind: 'flower', w: 2 }, { kind: 'star', w: 1 }];
+  const base = R.spec.powerPool || [{ kind: 'flower', w: 2 }, { kind: 'star', w: 1 }];
   const rnd = mulberry32(((R.runSeed * 97 + R.quizCount * 31) ^ 0x9e3779b9) >>> 0);
-  let kind = pickFromPool(pool, rnd);
-  if (kind === 'flower' && R.flower) kind = pickFromPool(pool.filter(e => e.kind !== 'flower').length ? pool.filter(e => e.kind !== 'flower') : pool, rnd);
-  if (kind === 'star' && R.star > 0) kind = pickFromPool(pool.filter(e => e.kind !== 'star').length ? pool.filter(e => e.kind !== 'star') : pool, rnd);
-  return kind;
+  const have = { flower: R.flower, star: R.star > 0, shield: R.shield, magnet: R.magnetT > 360, spring: R.springT > 450, hammer: R.hammerT > 300, ninja: R.ninjaT > 400, car_key: R.carT > 0, fart_box: R.fartT > 0 };
+  const ctx = powerContext();
+  let pool = base.filter(e => !have[e.kind]).map(e => ({ kind: e.kind, w: e.w * (POWER_FIT[e.kind] ? POWER_FIT[e.kind](ctx) : 1) })).filter(e => e.w > 0.001);
+  if (!pool.length) pool = base.filter(e => !have[e.kind] && e.kind !== 'shield').length ? base.filter(e => !have[e.kind] && e.kind !== 'shield') : base;
+  return pickFromPool(pool, rnd);
 }
 const POWER_MSG = {
   flower: 'got_flower', star: 'got_star', spring: 'got_spring', magnet: 'got_magnet', hourglass: 'got_hourglass',
   shield: 'got_shield', car_key: 'got_car', fart_box: 'got_fart', ninja: 'got_ninja', hammer: 'got_hammer',
 };
+// only one power-up is active at a time (the combinations made no sense): a new pickup replaces the old one.
+// The hourglass is instant, so it neither counts as active nor replaces anything.
+function clearPowers() {
+  R.flower = false; R.shield = false; R.springT = R.magnetT = R.ninjaT = R.carT = R.fartT = R.hammerT = 0; R.hammerSwing = 0; R.jetDir = 0;
+  if (R.star > 0) { R.star = 0; if (bgm.name === 'star') playBgm(bgmName(R.boss ? 'boss' : 'level')); }
+}
+const JET_TICKS = 600;
 function givePower(kind, x, y) {
   const p = R.player;
   const msg = POWER_MSG[kind] || 'got_flower';
+  if (kind === 'flower' && R.flower) { R.coins += 3; popup('+3', x, y, '#ffd23f'); SFX.coin(); return; }   // already holding one: a coin bonus instead
+  if (kind !== 'hourglass') clearPowers();
   if (kind === 'flower') {
-    if (R.flower) { R.coins += 3; popup('+3', x, y, '#ffd23f'); SFX.coin(); return; }
     R.flower = true; SFX.power(); popup(tr(msg), x - 40, y - 8, '#ff8fb1'); spark(p.x + 5, p.y + 6, ['#ff4d6d', '#ff9bb0', '#fff'], 14, 1.5);
     return;
   }
@@ -585,7 +643,7 @@ function givePower(kind, x, y) {
   else if (kind === 'hourglass') { R.timeLeft += 15 * 60; R.lastSec = Math.ceil(R.timeLeft / 60); R.hourglassFlash = 90; popup(tr(msg), x - 40, y - 8, '#fab005'); SFX.tick(); }
   else if (kind === 'shield') { R.shield = true; popup(tr(msg), x - 40, y - 8, '#4dabf7'); SFX.shield(); }
   else if (kind === 'car_key') { R.carT = 600; R.carLights = true; popup(tr(msg), x - 60, y - 8, '#e03131'); }
-  else if (kind === 'fart_box') { R.fartT = 420; R.fartVy = -5.5; popup(tr(msg), x - 40, y - 8, '#82c91e'); }
+  else if (kind === 'fart_box') { R.fartT = JET_TICKS; R.jetDir = -1; p.vy = Math.min(p.vy, -2.4); p.onGround = false; popup(tr(msg), x - 55, y - 8, '#82c91e'); }
   else if (kind === 'ninja') { R.ninjaT = 780; popup(tr(msg), x - 55, y - 8, '#ff8fb1'); }
   else if (kind === 'hammer') { R.hammerT = 600; popup(tr(msg), x - 55, y - 8, '#e8590c'); }
   spark(p.x + 5, p.y + 6, ['#ffd23f', '#fff', '#a6f07a'], 12, 1.4);
@@ -673,6 +731,13 @@ function retryAfterFail() { if (R && R.bossLost) enterBoss(); else startLevel(R.
 // Three hurts of either kind defeat it. The level clock is frozen here.
 const BOSS_W = 22, BOSS_H = 28;
 function bossHp() { return save.difficulty === 'hard' ? 5 : save.difficulty === 'easy' ? 3 : 4; }
+// how the boss behaves on its last life: advance = px it steps toward the pig, sway = wider patrol, speed = patrol tempo,
+// hop = Fried Chicken's hop chance per tick, combo = multi-shot attacks, aim = an aimed / extra third shot
+function bossRage() {
+  return save.difficulty === 'hard' ? { advance: 110, sway: 30, speed: 1.5, hop: 0.03, combo: true, aim: true }
+    : save.difficulty === 'easy' ? { advance: 25, sway: 0, speed: 1, hop: 0.016, combo: false, aim: false }
+    : { advance: 65, sway: 14, speed: 1.25, hop: 0.02, combo: true, aim: false };
+}
 function enterBoss() {
   // the arena is as wide as the whole view (more than one screen's worth on wide phones)
   const spec = R.spec, A = buildBossArena(Math.max(ARENA_COLS, Math.ceil((LW + 2 * EXW) / TS)));
@@ -686,7 +751,7 @@ function enterBoss() {
   const off = ((A.cols - ARENA_COLS) >> 1);
   R.boss = {
     kind: spec.boss, x: A.cols * TS - 40, y: GROUND * TS - BOSS_H, w: BOSS_W, h: BOSS_H, phase: 'intro', t: 0, dmg: 0, hurtT: 0, qn: 0,
-    shotT: 80, wind: 0, windKind: 0, projs: [], baskets: [bk(6 + off), bk(13 + off)],
+    shotT: 80, wind: 0, windKind: 0, projs: [], returns: [], lastHit: '', queue: [], advance: 0, rage: false, baskets: [bk(6 + off), bk(13 + off)],
     rng: mulberry32((R.runSeed ^ 0xb055) >>> 0), shake: 0,
     homeX: A.cols * TS - 40, patrolT: 0, hopT: 0, maxHp: bossHp(),
   };
@@ -714,9 +779,15 @@ function tickBoss() {
   if (B.phase === 'hurt') { B.hurtT--; if (B.hurtT <= 0) { B.phase = 'fight'; B.shotT = 70; } }
   if (B.phase === 'fight') {
     B.patrolT++;
-    const px = B.homeX + Math.sin(B.patrolT * 0.02) * 28;
+    // on its last life the boss gets angry: it steps forward, patrols wider and (below) attacks more cleverly; how much depends on the difficulty
+    const lv = bossRage(), adv = B.rage ? lv.advance : 0;
+    B.advance += (adv - B.advance) * 0.015;
+    const px = B.homeX - B.advance + Math.sin(B.patrolT * 0.02 * lv.speed) * (28 + (B.rage ? lv.sway : 0));
     B.x += (px - B.x) * 0.08;
-    if (fried && B.hopT <= 0 && B.rng() < 0.012 && p.x < B.x - 20) {
+    if (B.rage && B.t % 7 === 0) spark(B.x + Math.random() * B.w, B.y + B.h * 0.35, ['#ff6b00', '#ffd23f', '#e63946'], 2, 0.7);
+    for (const qd of B.queue) if (--qd.t <= 0) { qd.fn(); qd.dead = true; }   // follow-up shots of a combo
+    B.queue = B.queue.filter(qd => !qd.dead);
+    if (fried && B.hopT <= 0 && B.rng() < (B.rage ? lv.hop : 0.012) && p.x < B.x - 20) {
       B.hopT = 45; B.vy = -4.2;
     }
     if (B.hopT > 0) {
@@ -734,43 +805,72 @@ function tickBoss() {
   // projectiles
   for (const pr of B.projs) {
     pr.t++;
-    if (pr.kind === 'fire') pr.x += pr.vx;
+    if (pr.kind === 'fire') { pr.x += pr.vx; pr.y += pr.vy || 0; }
     else { // potatoes: lobbed, bouncing, then rolling
       pr.x += pr.vx; pr.vy += 0.13; pr.y += pr.vy;
       const floor = GROUND * TS - pr.h;
       if (pr.y >= floor) { pr.y = floor; if (pr.bounces < 3) { pr.vy = -Math.abs(pr.vy) * 0.62; pr.bounces++; SFX.lob(); } else pr.vy = 0; }
     }
     if (pr.x < -20) pr.dead = true;
-    if (!pr.dead && B.phase === 'fight' && p.x < pr.x + pr.w && p.x + p.w > pr.x && p.y < pr.y + pr.h && p.y + p.h > pr.y) { pr.dead = true; bossHit(pr.x); }
+    if (!pr.dead && B.phase === 'fight' && p.x < pr.x + pr.w && p.x + p.w > pr.x && p.y < pr.y + pr.h && p.y + p.h > pr.y) { pr.dead = true; bossHit(pr.x, pr.kind); }
   }
   B.projs = B.projs.filter(q => !q.dead);
   // touching the boss counts as a hit too
-  if (B.phase === 'fight' && p.x < B.x + B.w - 3 && p.x + p.w > B.x + 3 && p.y < B.y + B.h && p.y + p.h > B.y) bossHit(B.x + B.w / 2);
+  if (B.phase === 'fight' && p.x < B.x + B.w - 3 && p.x + p.w > B.x + 3 && p.y < B.y + B.h && p.y + p.h > B.y) bossHit(B.x + B.w / 2, 'touch');
+  // shots sent back by a right answer: they fly to the boss, and the hit lands when they arrive
+  for (const r of B.returns) {
+    const tx = B.x + B.w / 2, ty = B.y + B.h / 2;
+    if (r.t < r.dur) r.t++;
+    const k = r.t / r.dur;
+    r.x = r.x0 + (tx - r.x0) * k; r.y = r.y0 + (ty - r.y0) * k - Math.sin(k * Math.PI) * 26;
+    if (r.t % 3 === 0) spark(r.x, r.y, r.kind === 'fire' ? ['#ffd23f', '#ff6b00'] : ['#fffaf0', '#ffd23f'], 2, 0.5);
+    if (r.t >= r.dur) {
+      if (B.phase === 'fight') { r.dead = true; spark(tx, ty, ['#ffd23f', '#ff6b00', '#fff'], 18, 2.2); bossHurt('answer'); }
+      else if (B.phase === 'dying') r.dead = true;   // (another hit already finished the boss)
+    }   // while the boss is still blinking from an egg, the shot waits at the boss
+  }
+  B.returns = B.returns.filter(r => !r.dead);
+}
+// a right answer sends the very thing that hit the pig (fireball / potato, or an egg after a touch) back at the boss
+function sendBack() {
+  const B = R.boss, p = R.player;
+  B.returns.push({ kind: B.lastHit === 'fire' || B.lastHit === 'potato' ? B.lastHit : 'egg', x0: p.x + p.w / 2, y0: p.y + 6, x: p.x + p.w / 2, y: p.y + 6, t: 0, dur: 34 });
+  SFX.lob(); popup(tr('boss_back'), p.x - 24, p.y - 22, '#ffd23f');
 }
 function bossShoot() {
   const B = R.boss, p = R.player, fried = B.kind === 'fried';
-  const spd = save.difficulty === 'hard' ? 0.35 : 0.25;
-  if (!fried) {
-    const low = B.windKind === 0;
-    if (B.windKind === 1 && B.rng() < 0.35) {
-      B.projs.push({ kind: 'fire', x: B.x - 8, y: GROUND * TS - 9, w: 11, h: 8, vx: -(1.2 + spd * B.dmg), t: 0 });
-      B.projs.push({ kind: 'fire', x: B.x - 8, y: GROUND * TS - 31, w: 11, h: 8, vx: -(1.1 + spd * B.dmg), t: 8 });
-    } else {
-      B.projs.push({ kind: 'fire', x: B.x - 8, y: GROUND * TS - (low ? 9 : 31), w: 11, h: 8, vx: -(1.45 + spd * B.dmg), t: 0 });
-    }
-    SFX.fire();
-  } else {
+  const spd = save.difficulty === 'hard' ? 0.35 : 0.25, lv = bossRage();
+  const fire = (y, vx, vy = 0) => { B.projs.push({ kind: 'fire', x: B.x - 8, y, w: 11, h: 8, vx, vy, t: 0 }); SFX.fire(); };
+  const lob = m => {   // a potato lobbed at where the pig stands; m stretches the throw (a fan of potatoes lands short / long)
     const vy = -3.1 - B.rng() * 0.9, air = (2 * Math.abs(vy)) / 0.13, dx = B.x - (p.x + p.w / 2);
-    const vx = -clamp((dx / air) * (0.85 + B.rng() * 0.3), 0.7, 2.2);
-    B.projs.push({ kind: 'potato', x: B.x - 6, y: B.y + 4, w: 9, h: 9, vx, vy, bounces: 0, t: 0 });
-    SFX.lob();
+    const vx = -clamp((dx / air) * (0.85 + B.rng() * 0.3) * m, 0.7, 2.4);
+    B.projs.push({ kind: 'potato', x: B.x - 6, y: B.y + 4, w: 9, h: 9, vx, vy, bounces: 0, t: 0 }); SFX.lob();
+  };
+  const later = (t, fn) => B.queue.push({ t, fn });
+  if (!fried) {
+    const low = B.windKind === 0, lowY = GROUND * TS - 9, highY = GROUND * TS - 31;
+    if (B.rage && lv.combo) {
+      // angry: a low fireball, then a high one a moment later (jump the first, land under the second) - on hard a third one is aimed at the pig
+      fire(lowY, -(1.5 + spd * B.dmg));
+      later(20, () => fire(highY, -(1.5 + spd * B.dmg)));
+      if (lv.aim) later(44, () => {
+        const px = p.x + p.w / 2, py = p.y + p.h / 2, vx = -(1.7 + spd * B.dmg), ticks = Math.max(10, (B.x - px) / -vx);
+        fire(GROUND * TS - 20, vx, clamp((py - (GROUND * TS - 16)) / ticks, -1, 0.6));
+      });
+    } else if (B.windKind === 1 && B.rng() < 0.35) {
+      fire(lowY, -(1.2 + spd * B.dmg)); fire(highY, -(1.1 + spd * B.dmg));
+    } else fire(low ? lowY : highY, -(1.45 + spd * B.dmg));
+  } else {
+    lob(1);
+    if (B.rage && lv.combo) { later(18, () => lob(0.8)); if (lv.aim) later(36, () => lob(1.25)); }   // angry: a fan of potatoes, landing short and long
   }
   B.shotT = Math.max(55, (save.difficulty === 'hard' ? 150 : 190) - 28 * B.dmg) + Math.floor(B.rng() * 40);
 }
-function bossHit(fromX) {
+function bossHit(fromX, kind = 'touch') {
   const B = R.boss, p = R.player;
   if (!B || B.phase !== 'fight' || R.invuln > 0 || scene !== 'level') return;
-  R.invuln = 110; R.flash = 16; B.projs = []; B.wind = 0; B.shotT = 90;
+  B.lastHit = kind;
+  R.invuln = 110; R.flash = 16; B.projs = []; B.queue = []; B.wind = 0; B.shotT = 90;
   p.vx = p.x + p.w / 2 < fromX ? -2.4 : 2.4; p.vy = -2.8; p.onGround = false;
   SFX.burn(); spark(p.x + 5, p.y + 8, ['#ff6b00', '#ffd23f', '#fff'], 12, 1.5);
   openBossQuiz();
@@ -782,15 +882,19 @@ function openBossQuiz() {
   QZ = makeChoice(q, ok => {
     QZ = null; setScene('level');
     if (R.hearts <= 0) { bossLost(); return; }
-    if (ok) bossHurt('answer');
+    if (ok) sendBack();
   }, 'boss');
   setScene('quiz'); readSoon(QZ);
 }
 function bossHurt(src) { // a correct answer or an egg: the boss takes one hit
   const B = R.boss; if (!B || B.phase !== 'fight') return;
-  B.dmg++; B.projs = []; B.wind = 0; B.shake = 30; SFX.splat();
+  B.dmg++; B.projs = []; B.queue = []; B.wind = 0; B.shake = 30; SFX.splat();
   spark(B.x + B.w / 2, B.y + 10, ['#fffaf0', '#ffd23f', '#ff6b00'], 14, 1.8);
   if (B.dmg >= (B.maxHp || bossHp())) { B.phase = 'dying'; B.t = 0; popup(tr('boss_win'), B.x - 60, B.y - 20, '#ffd23f'); }
+  else if (B.dmg === (B.maxHp || bossHp()) - 1) {   // one life left: the boss is furious
+    B.phase = 'hurt'; B.hurtT = 80; B.rage = true; B.shake = 50; SFX.roar && SFX.roar();
+    popup(tr('boss_rage'), Math.min(B.x - 70, R.cols * TS - 130), B.y - 24, '#ff6b00');
+  }
   else { B.phase = 'hurt'; B.hurtT = 80; popup(tr('boss_ouch'), Math.min(B.x - 70, R.cols * TS - 130), B.y - 24, '#ffd23f'); }
 }
 function bossLost() {
@@ -825,8 +929,7 @@ function tickLevel() {
   if (R.hourglassFlash > 0) R.hourglassFlash--;
   if (R.fartT > 0) {
     R.fartT--;
-    if (R.t % 4 === 0) spark(p.x + 4 + Math.random() * 4, p.y + 10, ['#82c91e', '#a9e34b', '#69db7c'], 2, 0.6);
-    if (!p.onGround || R.fartVy < 0) { p.vy = Math.min(p.vy, R.fartVy); R.fartVy *= 0.92; if (R.fartVy > -0.5) R.fartVy = -0.5; }
+    if (R.t % 3 === 0) spark(p.x + 4 + Math.random() * 4, p.y + (R.jetDir > 0 ? 0 : 14), ['#82c91e', '#a9e34b', '#69db7c'], 2, 0.6);
   }
   for (const [k, v] of R.bumps) { if (v <= 1) R.bumps.delete(k); else R.bumps.set(k, v - 1); }
   for (const q of R.parts) { q.x += q.vx; q.y += q.vy; q.vy += 0.06; q.life--; }
@@ -850,19 +953,29 @@ function tickLevel() {
     for (const e of R.enemies) if (e.alive && !FLY.has(e.type)) { const ahead = (e.x + e.w / 2 - (p.x + p.w / 2)) * p.face; if (ahead > 16 && ahead < 100 && Math.abs(e.y - p.y) < 24) { throwShuriken(); break; } }
   }
 
-  let L = held('left'), Rt = held('right'), jh = held('jump');
-  if (bot) { const b = R.boss ? botBoss() : botInput(); L = b.left; Rt = b.right; jh = b.hold; if (b.jump) jumpBuf = 7; }
-  const tgt = (Rt ? 1 : 0) - (L ? 1 : 0), ax = p.onGround ? 0.28 : 0.2;
+  let L = held('left'), Rt = held('right'), jh = held('jump'), dn = held('down');
+  if (bot) { const b = R.boss ? botBoss() : botInput(); L = b.left; Rt = b.right; jh = b.hold; dn = false; if (b.jump) jumpBuf = 7; }
+  // jetpack (fart box): you steer it. Up / W / Space / the jump button climb, Down / S / the down button dive, nothing = hover.
+  // (the test bot just walks: it has no idea how to fly)
+  const jet = R.fartT > 0 && !bot;
+  const tgt = (Rt ? 1 : 0) - (L ? 1 : 0), ax = p.onGround || jet ? 0.28 : 0.2;
   if (tgt) { if (Math.sign(p.vx) !== tgt) p.vx += tgt * ax; p.vx += tgt * ax; p.face = tgt; }
-  else { p.vx *= p.onGround ? 0.78 : 0.96; if (Math.abs(p.vx) < 0.05) p.vx = 0; }
-  const maxSpd = MAXV + (R.carT > 0 ? 1.1 : 0);
+  else { p.vx *= p.onGround || jet ? 0.78 : 0.96; if (Math.abs(p.vx) < 0.05) p.vx = 0; }
+  const maxSpd = MAXV + (R.carT > 0 ? 1.1 : 0) + (jet ? 0.3 : 0);
   p.vx = clamp(p.vx, -maxSpd, maxSpd);
 
   p.coyote = p.onGround ? 6 : p.coyote - 1;
   if (jumpBuf > 0) jumpBuf--;
-  if (jumpBuf > 0 && p.coyote > 0) { p.vy = -(JUMPV + (R.springT > 0 ? 1.4 : 0)); p.onGround = false; p.coyote = 0; jumpBuf = 0; SFX.jump(); }
-  if (!jh && p.vy < -2.4) p.vy = -2.4;
-  p.vy = Math.min(p.vy + GRAV, 6);
+  if (jet) {
+    jumpBuf = 0;
+    R.jetDir = (jh ? -1 : 0) + (dn ? 1 : 0);                 // both keys = hover
+    p.vy += (R.jetDir * 2.1 - p.vy) * 0.16;                  // gravity is off: ease toward the wanted climb / dive speed
+  } else {
+    R.jetDir = 0;
+    if (jumpBuf > 0 && p.coyote > 0) { p.vy = -(JUMPV + (R.springT > 0 ? 1.4 : 0)); p.onGround = false; p.coyote = 0; jumpBuf = 0; SFX.jump(); }
+    if (!jh && p.vy < -2.4) p.vy = -2.4;
+    p.vy = Math.min(p.vy + GRAV, 6);
+  }
 
   // horizontal
   p.x += p.vx;
@@ -893,6 +1006,7 @@ function tickLevel() {
     const ty = Math.floor(p.y / TS);
     for (let tx = c0; tx <= c1; tx++) if (solidAt(tx, ty)) { p.y = (ty + 1) * TS; p.vy = 0; bumpTile(tx, ty); break; }
   }
+  if (jet) { const top = CAMY - EYW + 4; if (p.y < top) { p.y = top; if (p.vy < 0) p.vy = 0; } }   // stay on screen
   if (scene !== 'level') return;
   if (p.y > (R.lava ? GROUND * TS + 14 : ROWS * TS + 24)) respawn();   // fell in a pit (in the Lava Realm: into the lava)
 
@@ -1276,7 +1390,7 @@ function pipLookOpts(p) {
     cx: 0, y: 0, face: p.face, t: R.t, onGround: p.onGround, vy: p.vy,
     star: R.star, flower: R.flower, springT: R.springT, magnetT: R.magnetT, shield: R.shield,
     ninjaT: R.ninjaT, carT: R.carT, carLights: R.carLights, fartT: R.fartT, hammerT: R.hammerT,
-    hammerSwing: R.hammerSwing, hourglassFlash: R.hourglassFlash,
+    hammerSwing: R.hammerSwing, hourglassFlash: R.hourglassFlash, vx: p.vx, jetDir: R.jetDir,
   };
 }
 function drawPlayerPip(cam) {
@@ -1303,8 +1417,8 @@ function drawItem(it, cam) {
   const bob = it.state !== 'rise' && it.vy === 0 && !it.vx ? Math.round(Math.sin(R.t * 0.12)) : 0;
   const x = Math.round(it.x - cam + it.w / 2 - im.width / 2), y = Math.round(it.y + it.h - (im.height - 1)) + bob;
   if (it.kind === 'star' && it.life < 150 && Math.floor(it.life / 6) % 2) return;
-  wg.drawImage(im, x, y);
-  if (it.state !== 'rise' && R.t % 40 < 6) { wg.fillStyle = '#fff'; wg.fillRect(x + 12, y + 1, 1, 3); wg.fillRect(x + 11, y + 2, 3, 1); }
+  if (it.state === 'rise') wg.drawImage(im, x, y);   // still sliding out of the block: no glow yet
+  else drawItemFx(wg, im, x, y, it.kind, R.t, it.vy === 0);
 }
 function drawBoss(cam) {
   const B = R.boss, frames = art.boss[B.kind];
@@ -1312,6 +1426,11 @@ function drawBoss(cam) {
   for (const pr of B.projs) {
     const im = pr.kind === 'fire' ? art.proj.fire[Math.floor(pr.t / 4) % 2] : art.proj.potato[Math.floor(pr.t / 5) % 2];
     wg.drawImage(im, Math.round(pr.x - cam + pr.w / 2 - im.width / 2), Math.round(pr.y + pr.h / 2 - im.height / 2));
+  }
+  for (const r of B.returns) {   // shots flying back at the boss (mirrored, spinning a little)
+    const im = r.kind === 'fire' ? art.proj.fire[Math.floor(r.t / 3) % 2] : r.kind === 'potato' ? art.proj.potato[Math.floor(r.t / 4) % 2] : art.proj.egg;
+    wg.save(); wg.translate(Math.round(r.x - cam), Math.round(r.y)); if (r.kind !== 'fire') wg.rotate(r.t * 0.35); else wg.scale(-1, 1);
+    wg.drawImage(im, -Math.round(im.width / 2), -Math.round(im.height / 2)); wg.restore();
   }
   const blink = B.phase === 'hurt' && Math.floor(B.hurtT / 4) % 2;
   if (blink || (B.phase === 'dying' && (B.defeated || Math.floor(B.t / 3) % 2))) return;
@@ -1397,10 +1516,12 @@ function drawBossHud() {
   g.font = `800 20px ${FONT}`; let sz = 20; while (sz > 12 && g.measureText(nm).width > bw - 24) { sz--; g.font = `800 ${sz}px ${FONT}`; }
   txt(nm, bcx, 27, sz, '#ffd23f');
   const hpMax = B.maxHp || bossHp();
+  // the life pills always fill exactly the inside of the panel, whatever the number of lives (3 easy / 4 normal / 5 hard)
+  const pgap = 8, pw = (bw - 36 - pgap * (hpMax - 1)) / hpMax;
   for (let i = 0; i < hpMax; i++) {
-    const alive = i < hpMax - B.dmg, x = bx + 18 + i * (hpMax > 4 ? 82 : 110);
-    g.fillStyle = alive ? '#ff6b00' : 'rgba(255,255,255,.18)'; rr(x, 42, 102, 16, 8);
-    if (alive) { g.fillStyle = '#ffb703'; rr(x + 5, 45, 92, 5, 3); }
+    const alive = i < hpMax - B.dmg, x = bx + 18 + i * (pw + pgap);
+    g.fillStyle = alive ? '#ff6b00' : 'rgba(255,255,255,.18)'; rr(x, 42, pw, 16, 8);
+    if (alive) { g.fillStyle = '#ffb703'; rr(x + 5, 45, pw - 10, 5, 3); }
   }
   g.restore(); g.save(); g.translate(HR, HT); // right group: out to the right screen edge
   // eggs
@@ -1450,7 +1571,8 @@ function drawPowerRow(kind, label, py, col, bar, barMax) {
   const blinkOff = bar != null && bar > 0 && bar <= POWER_WARN_TICKS && !powerFxVisible(bar);
   g.globalAlpha = blinkOff ? 0.45 : 1;
   g.fillStyle = 'rgba(20,16,36,.84)'; rr(630, py, 132, 40, 14); rrs(630, py, 132, 40, 14, col, 3);
-  const im = art.items[kind]; if (im && !blinkOff) g.drawImage(im, 640, py + 4, 28, 28);
+  const im = art.items[kind];   // fitted into a 28x28 box without squashing (the sprites are not all square)
+  if (im && !blinkOff) { const k = Math.min(28 / im.width, 28 / im.height), w = Math.round(im.width * k), h = Math.round(im.height * k); g.drawImage(im, 640 + Math.round((28 - w) / 2), py + 4 + Math.round((28 - h) / 2), w, h); }
   txt(label, 755, py + 21, 12, '#ffd0e0', 'right', null, 700);
   if (bar != null && barMax) {
     g.fillStyle = 'rgba(255,255,255,.18)'; rr(682, py + 16, 68, 9, 4);
@@ -1476,7 +1598,7 @@ function drawHudCommon() {
   if (R.star > 0) { drawPowerRow('star', '', py, '#ffd23f', R.star, 480); py += 46; }
   if (R.springT > 0) { drawPowerRow('spring', tr('hud_spring'), py, '#74c0fc', R.springT, 900); py += 46; }
   if (R.magnetT > 0) { drawPowerRow('magnet', tr('hud_magnet'), py, '#ffd43b', R.magnetT, 720); py += 46; }
-  if (R.fartT > 0) { drawPowerRow('fart_box', tr('hud_fart'), py, '#82c91e', R.fartT, 420); py += 46; }
+  if (R.fartT > 0) { drawPowerRow('fart_box', tr('hud_fart'), py, '#82c91e', R.fartT, JET_TICKS); py += 46; }
   if (R.hammerT > 0) { drawPowerRow('hammer', tr('hud_hammer'), py, '#e8590c', R.hammerT, 600); py += 46; }
   if (R.shield) { drawPowerRow('shield', tr('hud_shield'), py, '#4dabf7'); }
   // coins + pause
@@ -1498,7 +1620,7 @@ function drawHudCommon() {
 function drawTouchControls() {
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
   const r = touchRects();
-  for (const k of (canThrow() ? ['left', 'right', 'jump', 'throw'] : ['left', 'right', 'jump'])) {
+  for (const k of touchKeys()) {
     const b = r[k], on = touch[k], x = b.x * dpr, y = b.y * dpr, w = b.w * dpr, h = b.h * dpr;
     g.globalAlpha = on ? 0.95 : 0.7; g.fillStyle = k === 'jump' ? '#e63946' : k === 'throw' ? '#ff8fb1' : '#4dabf7'; g.beginPath(); g.arc(x + w / 2, y + h / 2, w / 2, 0, 6.3); g.fill();
     g.lineWidth = 5 * dpr; g.strokeStyle = INK; g.stroke(); g.globalAlpha = 1;
@@ -1831,6 +1953,7 @@ function runSelfTests() {
   ok(LEVELS.filter(l => l.boss).map(l => l.boss).join() === 'chicken,fried', 'a boss at the end of each world');
   { const A = buildBossArena(); ok(A.cols * TS === LW && A.grid[GROUND].every(v => v), 'boss arena fits the screen and has solid ground'); }
   ok(art.boss.chicken.length === 3 && art.boss.fried.length === 3 && art.proj.egg.width > 0 && art.items.basket.width > 0, 'boss art');
+  for (const e of validateChunks()) ok(false, e);
   for (const spec of LEVELS) {
     const d = buildLevel(spec);
     ok(d.bubbles.length === spec.targets.length * 2, `L${spec.id}: bubble count`);
@@ -1860,6 +1983,8 @@ function runSelfTests() {
     let run = 0, maxRun = 0;
     for (let x = 0; x < d.cols; x++) { if (!d.grid[GROUND][x] && !d.grid[12][x]) { run++; maxRun = Math.max(maxRun, run); } else run = 0; }
     ok(maxRun <= 4, `L${spec.id}: gap too wide (${maxRun})`);
+    // the pig jumps ~60px (3.75 tiles): no solid stack standing on the ground may be taller than 3 tiles, otherwise the level can't be finished
+    for (let x = 0; x < d.cols; x++) { let h = 0; for (let y = GROUND - 1; y >= 0 && d.grid[y][x] !== 0; y--) h++; ok(h <= 3, `L${spec.id}: wall ${h} tiles tall at column ${x} (max 3)`); }
     const rng = mulberry32(spec.id);
     for (let i = 0; i < 120; i++) for (const k of (spec.blockKinds || BLOCK_KINDS)) {
       const q = genQuestion(k, spec.range, rng, { zero: spec.zero, step: spec.step, difficulty: 'normal' });
@@ -1955,6 +2080,12 @@ const gameApi = {
   }),
   getStats: () => ({ fps, drawCalls: 0, triangles: 0, entities: R ? R.enemies.length + R.bubbles.length + R.coinsList.length : 0, tick: gt }),
   sendAction: doAction,
+  // test helper: what would the power-up picker give right here, and why? (samples a few question counts)
+  powerProbe: (n = 60, x) => {
+    if (!R) return null; const q0 = R.quizCount, x0 = R.player.x, tally = {}; if (x != null) R.player.x = x;
+    for (let i = 0; i < n; i++) { R.quizCount = i; const k = pickPowerKind(); tally[k] = (tally[k] || 0) + 1; }
+    const ctx = powerContext(); R.quizCount = q0; R.player.x = x0; return { ctx, tally };
+  },
   runSelfTests,
 };
 window.__omGame = gameApi;

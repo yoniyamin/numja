@@ -1,4 +1,5 @@
 import { mulberry32, shuffle, BLOCK_KINDS_W2 } from './quiz.js';
+import { CHUNKS } from './chunks.js';
 
 export const TILE = 16, ROWS = 17, GROUND = 14;
 export const T = { EMPTY: 0, GRASS: 1, DIRT: 2, BRICK: 3, QBLOCK: 4, USED: 5, PIPE: 6, HARD: 7, PLAT: 8 };
@@ -19,56 +20,56 @@ const POOL_W2 = [
 // Two worlds of five levels each. Per-level layout profiles make each mission feel distinct.
 export const LEVELS = [
   { id: 1, world: 1, num: 1, theme: 'bamboo', seed: 7, layoutId: 'meadow', targets: seq(1, 5), range: [1, 5], zero: false, time: 180, foes: ['oni'],
-    segs: ['flat', 'blocks', 'gap', 'enemy', 'pipe'], segWeights: { flat: 3, blocks: 2, gap: 1, enemy: 1, pipe: 1 },
+    segs: ['flat', 'blocks', 'gap', 'enemy', 'pipe', 'treetops', 'pyramid'], segWeights: { flat: 3, blocks: 2, gap: 1, enemy: 1, pipe: 1, treetops: 2, pyramid: 1 },
     blockPattern: 'wide', coinDensity: 0.9, challenge: ['trace', 'count', 'missing'],
     blockKinds: ['count', 'missing', 'bigger'],
     powerPool: [{ kind: 'flower', w: 4 }, { kind: 'spring', w: 1 }],
     name: { en: 'Bamboo Grove', es: 'Bosque de Bambú' } },
   { id: 2, world: 1, num: 2, theme: 'village', seed: 21, layoutId: 'lanes', targets: seq(6, 10), range: [6, 10], zero: false, time: 190, foes: ['oni', 'kappa'],
-    segs: ['flat', 'enemy', 'blocks', 'gap', 'stairs', 'pipe'], segWeights: { flat: 2, enemy: 3, blocks: 2, gap: 2, stairs: 2, pipe: 1 },
+    segs: ['flat', 'enemy', 'blocks', 'gap', 'stairs', 'pipe', 'plateau', 'qtiers'], segWeights: { flat: 2, enemy: 2, blocks: 1, gap: 2, stairs: 2, pipe: 1, plateau: 3, qtiers: 2 },
     blockPattern: 'alt', coinDensity: 1.1, challenge: ['count', 'trace', 'missing'],
     powerPool: POOL_BASIC,
     name: { en: 'Pagoda Village', es: 'Aldea de las Pagodas' } },
   { id: 3, world: 1, num: 3, theme: 'fuji', seed: 33, layoutId: 'heights', targets: seq(1, 10), range: [1, 10], zero: true, time: 230, foes: ['oni', 'kappa', 'bat'],
-    segs: ['platforms', 'flat', 'blocks', 'gap', 'enemy', 'stairs', 'pipe', 'coin_run'], segWeights: { platforms: 4, gap: 2, blocks: 2, flat: 1, enemy: 2, stairs: 2, pipe: 1, coin_run: 2 },
+    segs: ['platforms', 'flat', 'blocks', 'gap', 'enemy', 'stairs', 'pipe', 'coin_run', 'treetops', 'stepping', 'pyramid'], segWeights: { platforms: 3, gap: 1, blocks: 2, flat: 1, enemy: 2, stairs: 1, pipe: 1, coin_run: 2, treetops: 3, stepping: 2, pyramid: 2 },
     blockPattern: 'dense', coinDensity: 1.25, challenge: ['missing', 'trace', 'count', 'bigger'],
     blockKinds: ['count', 'missing', 'add', 'sub', 'bigger', 'after'],
     powerPool: POOL_W1_LATE,
     name: { en: 'Mount Fuji', es: 'Monte Fuji' } },
   { id: 4, world: 1, num: 4, theme: 'sakura', seed: 45, layoutId: 'pipes', targets: seq(11, 15), range: [11, 15], zero: false, time: 200, foes: ['kappa', 'bat', 'spike'],
-    segs: ['flat', 'blocks', 'pipe', 'gap', 'enemy', 'platforms', 'stairs', 'tower'], segWeights: { pipe: 4, blocks: 2, gap: 2, flat: 1, enemy: 2, platforms: 2, stairs: 1, tower: 2 },
+    segs: ['flat', 'blocks', 'pipe', 'gap', 'enemy', 'platforms', 'stairs', 'tower', 'pipegarden', 'tunnel'], segWeights: { pipe: 2, blocks: 1, gap: 1, flat: 1, enemy: 2, platforms: 1, stairs: 1, tower: 2, pipegarden: 4, tunnel: 2 },
     blockPattern: 'pipe', coinDensity: 1.0, challenge: ['trace', 'missing', 'count', 'after'],
     blockKinds: ['missing', 'after', 'before', 'add', 'sub', 'count'],
     powerPool: POOL_W1_LATE,
     name: { en: 'Sakura Night', es: 'Noche de Sakura' } },
   { id: 5, world: 1, num: 5, theme: 'dojo', seed: 58, layoutId: 'arena', targets: seq(6, 15), range: [1, 15], zero: true, time: 240, foes: ['oni', 'kappa', 'bat', 'spike'], boss: 'chicken',
-    segs: ['flat', 'platforms', 'enemy', 'blocks', 'gap', 'stairs', 'pipe', 'coin_run'], segWeights: { enemy: 4, platforms: 3, gap: 2, blocks: 2, flat: 1, stairs: 2, pipe: 1, coin_run: 1 },
+    segs: ['flat', 'platforms', 'enemy', 'blocks', 'gap', 'stairs', 'pipe', 'coin_run', 'plateau', 'tunnel', 'qtiers', 'pyramid'], segWeights: { enemy: 3, platforms: 2, gap: 1, blocks: 1, flat: 1, stairs: 1, pipe: 1, coin_run: 1, plateau: 3, tunnel: 2, qtiers: 2, pyramid: 2 },
     blockPattern: 'boss_route', coinDensity: 1.15, challenge: ['trace', 'count', 'missing', 'bigger', 'before', 'add', 'sub'],
     blockKinds: ['count', 'missing', 'add', 'sub', 'bigger', 'before', 'after'],
     powerPool: POOL_W1_LATE,
     name: { en: 'Ninja Castle', es: 'Castillo Ninja' } },
   { id: 6, world: 2, num: 1, theme: 'ember', seed: 67, layoutId: 'cave', targets: seq(16, 20), range: [16, 20], zero: false, time: 200, foes: ['ember', 'slime'], blockKinds: BLOCK_KINDS_W2,
-    segs: ['flat', 'blocks', 'gap', 'enemy', 'pipe'], segWeights: { flat: 2, blocks: 3, gap: 3, enemy: 2, pipe: 2 },
+    segs: ['flat', 'blocks', 'gap', 'enemy', 'pipe', 'tunnel', 'stepping'], segWeights: { flat: 1, blocks: 2, gap: 2, enemy: 2, pipe: 1, tunnel: 4, stepping: 3 },
     blockPattern: 'ember', coinDensity: 1.0, challenge: ['trace', 'missing', 'multi', 'after', 'add'],
     powerPool: POOL_W2,
     name: { en: 'Ember Cave', es: 'Cueva de Brasas' } },
   { id: 7, world: 2, num: 2, theme: 'magma', seed: 79, layoutId: 'bridge', targets: seq(21, 25), range: [16, 30], zero: false, time: 210, foes: ['ember', 'slime', 'skull'], blockKinds: BLOCK_KINDS_W2,
-    segs: ['flat', 'enemy', 'platforms', 'blocks', 'gap', 'stairs'], segWeights: { platforms: 4, gap: 4, flat: 1, enemy: 3, blocks: 2, stairs: 2 },
+    segs: ['flat', 'enemy', 'platforms', 'blocks', 'gap', 'stairs', 'stepping', 'plateau'], segWeights: { platforms: 3, gap: 3, flat: 1, enemy: 2, blocks: 1, stairs: 1, stepping: 4, plateau: 2 },
     blockPattern: 'bridge', coinDensity: 0.85, challenge: ['trace', 'multi', 'between', 'order', 'sub'],
     powerPool: POOL_W2,
     name: { en: 'Magma Bridge', es: 'Puente de Magma' } },
   { id: 8, world: 2, num: 3, theme: 'obsidian', seed: 83, layoutId: 'tens', targets: [10, 20, 30, 40, 50], range: [10, 50], step: 10, zero: false, time: 210, foes: ['slime', 'skull', 'podo'], blockKinds: BLOCK_KINDS_W2,
-    segs: ['platforms', 'flat', 'blocks', 'gap', 'enemy', 'pipe', 'coin_run'], segWeights: { flat: 3, platforms: 2, blocks: 2, gap: 2, enemy: 2, pipe: 2, coin_run: 3 },
+    segs: ['platforms', 'flat', 'blocks', 'gap', 'enemy', 'pipe', 'coin_run', 'pipegarden', 'treetops', 'qtiers'], segWeights: { flat: 2, platforms: 1, blocks: 1, gap: 1, enemy: 2, pipe: 1, coin_run: 2, pipegarden: 3, treetops: 3, qtiers: 2 },
     blockPattern: 'step', coinDensity: 1.3, challenge: ['trace', 'multi', 'between', 'order', 'sum3'],
     powerPool: POOL_W2,
     name: { en: 'Tens Forest', es: 'Bosque de las Decenas' } },
   { id: 9, world: 2, num: 4, theme: 'volcano', seed: 97, layoutId: 'core', targets: seq(26, 35), range: [20, 40], zero: false, time: 250, foes: ['ember', 'skull', 'podo', 'slime'], blockKinds: BLOCK_KINDS_W2,
-    segs: ['flat', 'platforms', 'blocks', 'gap', 'enemy', 'stairs', 'pipe', 'tower'], segWeights: { gap: 4, enemy: 3, platforms: 3, tower: 3, blocks: 2, flat: 1, stairs: 2, pipe: 2 },
+    segs: ['flat', 'platforms', 'blocks', 'gap', 'enemy', 'stairs', 'pipe', 'tower', 'pipegarden', 'tunnel', 'pyramid', 'stepping'], segWeights: { gap: 2, enemy: 3, platforms: 2, tower: 2, blocks: 1, flat: 1, stairs: 1, pipe: 1, pipegarden: 2, tunnel: 3, pyramid: 3, stepping: 2 },
     blockPattern: 'volcano', coinDensity: 1.1, challenge: ['trace', 'multi', 'order', 'between', 'missing', 'add', 'sub'],
     powerPool: POOL_W2,
     name: { en: 'Volcano Core', es: 'Corazón del Volcán' } },
   { id: 10, world: 2, num: 5, theme: 'inferno', seed: 113, layoutId: 'castle', targets: seq(41, 50), range: [16, 50], zero: false, time: 260, foes: ['ember', 'slime', 'skull', 'podo'], blockKinds: BLOCK_KINDS_W2, boss: 'fried',
-    segs: ['flat', 'platforms', 'enemy', 'blocks', 'gap', 'stairs', 'pipe', 'coin_run'], segWeights: { enemy: 4, gap: 3, platforms: 3, blocks: 2, flat: 1, stairs: 2, pipe: 2, coin_run: 2 },
+    segs: ['flat', 'platforms', 'enemy', 'blocks', 'gap', 'stairs', 'pipe', 'coin_run', 'pyramid', 'tunnel', 'plateau', 'stepping', 'pipegarden'], segWeights: { enemy: 3, gap: 2, platforms: 2, blocks: 1, flat: 1, stairs: 1, pipe: 1, coin_run: 1, pyramid: 3, tunnel: 3, plateau: 3, stepping: 2, pipegarden: 2 },
     blockPattern: 'inferno', coinDensity: 1.2, challenge: ['trace', 'multi', 'between', 'order', 'bigger', 'sum3', 'add'],
     powerPool: POOL_W2,
     name: { en: 'Demon Castle', es: 'Castillo Demonio' } },
@@ -76,7 +77,8 @@ export const LEVELS = [
 export const LEVELS_PER_WORLD = 5;
 export const worldLevels = w => LEVELS.filter(l => l.world === w);
 
-const PITS = new Set(['gap', 'platforms']);
+const PITS = new Set(['gap', 'platforms', 'stepping']);
+export const CHUNK_SEGS = Object.keys(CHUNKS);   // segment types stamped from chunks.js (Mario-inspired layouts)
 export const FLY = new Set(['bat', 'skull']);
 export const NOSTOMP = new Set(['spike', 'podo']);
 const FOE = {
@@ -134,7 +136,7 @@ export function buildLevel(spec, runSeed = spec.seed) {
   const rnd = mulberry32(spec.seed);
   const rnd2 = mulberry32((runSeed * 2654435761 + 12345) >>> 0);
   const nSeg = spec.targets.length;
-  const maxCols = 48 + nSeg * 22;
+  const maxCols = 48 + nSeg * 30;
   const grid = Array.from({ length: ROWS }, () => new Uint8Array(maxCols));
   const bubbles = [], qblocks = [], enemies = [], coins = [], checkpoints = [];
   const Y = GROUND * TILE;
@@ -154,13 +156,47 @@ export function buildLevel(spec, runSeed = spec.seed) {
     bubbles.push({ n, x: pa[0], y: pa[1], decoy: false }, { n: decoyFor(n), x: pb[0], y: pb[1] - (decoyOnRoute ? 42 : 0), decoy: true });
   };
   const coinRow = (x, y, k) => { const n = Math.max(1, Math.round(k * cdens)); for (let i = 0; i < n; i++) coins.push({ x: x + i * 14, y, got: false }); };
-  const foe = (type, x, minX, maxX) => {
-    const B = FOE[type], y = FLY.has(type) ? Y - 58 : type === 'podo' ? Y + 30 : Y - B.h;
+  const foe = (type, x, minX, maxX, yy) => {
+    const B = FOE[type], y = yy ?? (FLY.has(type) ? Y - 58 : type === 'podo' ? Y + 30 : Y - B.h);
     enemies.push({ type, x, y, baseY: y, w: B.w, h: B.h, vx: B.vx, vy: 0, minX, maxX, alive: true, sq: 0, t: 0, air: false });
   };
   const groundFoes = spec.foes.filter(f => f !== 'podo'), hasPodo = spec.foes.includes('podo');
   const flyFoe = spec.foes.find(f => FLY.has(f)) || 'bat';
   const pickFoe = () => groundFoes[Math.floor(rnd() * groundFoes.length)];
+
+  // Stamps one layout chunk (chunks.js, VGLC-style ASCII) at column c0 and returns its width.
+  // Rows are bottom-aligned on GROUND. All layout choices use `rnd` (the level's own seed), so the layout stays the same every run.
+  const walkers = groundFoes.filter(f => !FLY.has(f)), placed = [];
+  const stamp = (kind, c0, n) => {
+    const variants = CHUNKS[kind], ch = variants[variants.length > 1 ? Math.floor(rnd() * variants.length) : 0];
+    const rows = ch.rows, H = rows.length, W = rows[0].length, top = GROUND - (H - 1);
+    placed.push({ kind, variant: variants.indexOf(ch), x0: c0, w: W });
+    if (ch.checkpoint) checkpoints.push((c0 + 1) * TILE);
+    const marks = {}, walk = [], fly = [];
+    for (let i = 0; i < H; i++) for (let x = 0; x < W; x++) {
+      const k = rows[i][x], gx = c0 + x, gy = top + i;
+      if (k === 'X') { if (i === H - 1) { set(gx, GROUND, T.GRASS); for (let y = GROUND + 1; y < ROWS; y++) set(gx, y, T.DIRT); } else set(gx, gy, T.HARD); }
+      else if (k === 'S') set(gx, gy, T.BRICK);
+      else if (k === '?') { set(gx, gy, T.QBLOCK); qblocks.push({ tx: gx, ty: gy }); }
+      else if ('<>[]'.includes(k)) set(gx, gy, T.PIPE);
+      else if (k === 'P') set(gx, gy, T.PLAT);
+      else if (k === 'o') coins.push({ x: gx * TILE + 8, y: gy * TILE + 6, got: false });
+      else if (k === 'A' || k === 'B') marks[k] = [gx * TILE + 8, gy * TILE + 2];
+      else if (k === 'E') walk.push([gx, gy]);
+      else if (k === 'F') fly.push([gx, gy]);
+    }
+    pair(n, marks.A, marks.B, ch.route ? ch.route[0] : false, ch.route ? ch.route[1] : false);
+    for (const [gx, gy] of walk) {   // a walker patrols up to 3 tiles each way along the floor it stands on
+      const t = walkers[Math.floor(rnd() * walkers.length)], B = FOE[t], floor = gy + 1;
+      const free = x => x >= c0 && x < c0 + W && !grid[gy][x] && grid[floor][x] !== 0;
+      let lo = gx, hi = gx;
+      while (lo - 1 >= gx - 3 && free(lo - 1)) lo--;
+      while (hi + 1 <= gx + 3 && free(hi + 1)) hi++;
+      foe(t, gx * TILE + 2, lo * TILE, Math.max(lo * TILE + 2, (hi + 1) * TILE - B.w), floor * TILE - B.h);
+    }
+    for (const [gx, gy] of fly) foe(flyFoe, gx * TILE, Math.max((c0 + 1) * TILE, (gx - 4) * TILE), Math.min((c0 + W - 1) * TILE, (gx + 4) * TILE), gy * TILE);
+    return W;
+  };
 
   const order = weightedSegOrder(rnd, spec, nSeg);
   if (!order.includes('blocks') && nSeg > 1) order[1 + Math.floor(rnd() * (nSeg - 1))] = 'blocks';
@@ -244,16 +280,18 @@ export function buildLevel(spec, runSeed = spec.seed) {
       }
       case 'tower': {
         ground(c, c + 12);
-        for (let h = 0; h < 3; h++) { set(c + 6, 13 - h, T.BRICK); set(c + 7, 13 - h, T.BRICK); if (h === 1) { set(c + 6, 10, T.QBLOCK); qblocks.push({ tx: c + 6, ty: 10 }); } }
+        for (let h = 0; h < 3; h++) { set(c + 6, 13 - h, T.BRICK); set(c + 7, 13 - h, T.BRICK); if (h === 1) { set(c + 6, 8, T.QBLOCK); qblocks.push({ tx: c + 6, ty: 8 }); } }   // 2 tiles of headroom above the bricks: the pig is 17px tall
         pair(n, [(c + 3) * TILE + 8, Y - 30], [(c + 9) * TILE + 8, 10 * TILE - 34], false, true);
         coinRow((c + 9) * TILE, Y - 14, 4);
         c += 12; break;
       }
+      case 'pipegarden': case 'stepping': case 'treetops': case 'pyramid': case 'tunnel': case 'qtiers': case 'plateau':
+        c += stamp(type, c, n); break;
     }
     prev = type;
   }
   ground(c, c + 18);
   while (enemies.length < 2) foe(groundFoes[enemies.length % groundFoes.length], (c + 3.5 + enemies.length) * TILE, (c + 1) * TILE, (c + 8) * TILE);
   const flagX = (c + 8) * TILE, castleX = (c + 12) * TILE, cols = c + 18;
-  return { cols, grid: grid.map(r => r.slice(0, cols)), bubbles, qblocks, enemies, coins, checkpoints, flagX, castleX, spec };
+  return { cols, grid: grid.map(r => r.slice(0, cols)), bubbles, qblocks, enemies, coins, checkpoints, flagX, castleX, spec, chunks: placed };
 }

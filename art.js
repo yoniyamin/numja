@@ -463,24 +463,38 @@ export function drawCoin(g, x, y, t) {
 function dot(c, col, cx, cy, r) {
   for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) px(c, col, x, y, 1, 1);
 }
+const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
 function makeFlower() {
-  const cv = mk(14, 16), c = cv.getContext('2d');
-  px(c, '#3fae49', 6, 9, 2, 7); px(c, '#2a8a36', 7, 9, 1, 7);
-  px(c, '#3fae49', 2, 11, 4, 2); px(c, '#3fae49', 8, 12, 4, 2); px(c, '#2a8a36', 2, 12, 3, 1); px(c, '#2a8a36', 9, 13, 3, 1);
-  for (const [x, y] of [[7, 2.5], [3, 5], [11, 5], [4.5, 8], [9.5, 8]]) dot(c, '#ff4d6d', x, y, 2.6);
-  for (const [x, y] of [[7, 1.8], [2.5, 4.4], [10.5, 4.4]]) px(c, '#ff9bb0', x, y, 1, 1);
-  dot(c, '#ffd23f', 7, 5.5, 2.2); px(c, '#fff6b0', 6, 4, 1, 1); px(c, '#c98a00', 7, 6, 1, 1);
+  const cv = mk(16, 18), c = cv.getContext('2d');
+  px(c, '#2f9e44', 7, 10, 2, 8); px(c, '#69db7c', 7, 10, 1, 7);
+  poly(c, '#2f9e44', [[7, 14], [2, 11], [3, 15]]); poly(c, '#51cf66', [[7, 13], [3, 12], [4, 14]]);
+  poly(c, '#2f9e44', [[9, 15], [14, 12], [13, 16]]); poly(c, '#51cf66', [[9, 14], [13, 13], [12, 15]]);
+  const P = [[8, 3], [3.5, 6], [12.5, 6], [5, 10], [11, 10]];
+  for (const [x, y] of P) dot(c, '#c9184a', x, y, 3.1);
+  for (const [x, y] of P) { dot(c, '#ff4d6d', x, y - 0.3, 2.5); dot(c, '#ff8fa3', x - 0.8, y - 1, 1.1); }
+  dot(c, '#e67700', 8, 7, 3.2); dot(c, '#ffd23f', 8, 7, 2.6); dot(c, '#fff3bf', 7, 6, 1);
+  px(c, '#e67700', 9, 8, 1, 1); px(c, '#e67700', 7, 8, 1, 1);
+  return outlined(cv);
+}
+function makeFlowerWorn() {   // the flower Pip carries in front of him: compact, so his face stays visible
+  const cv = mk(11, 15), c = cv.getContext('2d');
+  px(c, '#2f9e44', 5, 8, 1, 7); px(c, '#69db7c', 5, 8, 1, 5);
+  poly(c, '#2f9e44', [[5, 12], [1, 10], [2, 13]]); poly(c, '#2f9e44', [[6, 13], [10, 11], [9, 14]]);
+  const P = Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return [5.5 + Math.cos(a) * 3, 5 + Math.sin(a) * 3]; });
+  for (const [x, y] of P) dot(c, '#c9184a', x, y, 2.4);
+  for (const [x, y] of P) { dot(c, '#ff4d6d', x, y - 0.2, 1.8); }
+  dot(c, '#e67700', 5.5, 5, 2.3); dot(c, '#ffd23f', 5.5, 5, 1.8); px(c, '#fff3bf', 4, 4, 1, 1);
   return outlined(cv);
 }
 function makeStar() {
-  const cv = mk(16, 16), c = cv.getContext('2d');
-  c.fillStyle = '#ffd23f'; c.beginPath();
-  for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.4 : 7.6, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(8 + Math.cos(a) * r, 8.6 + Math.sin(a) * r); }
-  c.closePath(); c.fill(); snapAlpha(cv);
-  px(c, '#fff6b0', 6, 4, 2, 1); px(c, '#fff6b0', 7, 5, 1, 2);
-  px(c, '#e0a010', 5, 11, 2, 1); px(c, '#e0a010', 10, 11, 2, 1);
-  px(c, '#241326', 6, 7, 1, 2); px(c, '#241326', 10, 7, 1, 2);
-  px(c, '#ff7a8a', 5, 9, 1, 1); px(c, '#ff7a8a', 11, 9, 1, 1);
+  const cv = mk(18, 18), c = cv.getContext('2d');
+  const pts = r => Array.from({ length: 10 }, (_, i) => { const rr = i % 2 ? r * 0.46 : r, a = -Math.PI / 2 + i * Math.PI / 5; return [9 + Math.cos(a) * rr, 9.8 + Math.sin(a) * rr]; });
+  poly(c, '#f08c00', pts(8.6)); poly(c, '#ffc107', pts(7.4)); poly(c, '#ffe066', pts(5.6));
+  snapAlpha(cv);
+  poly(c, 'rgba(255,255,255,.9)', [[9, 3.2], [10, 6], [8, 6]]);
+  px(c, '#fff', 6, 4, 1, 2); px(c, '#fff3bf', 5, 8, 2, 1);
+  px(c, '#2b1a02', 7, 9, 1, 3); px(c, '#2b1a02', 11, 9, 1, 3); px(c, '#fff', 7, 9, 1, 1); px(c, '#fff', 11, 9, 1, 1);
+  px(c, '#ff7a8a', 5, 12, 2, 1); px(c, '#ff7a8a', 12, 12, 2, 1); px(c, '#b45309', 8, 13, 3, 1);
   return outlined(cv);
 }
 function makeShuriken(f) {
@@ -493,64 +507,153 @@ function makeShuriken(f) {
   return outlined(cv);
 }
 function makeSpring() {
-  const cv = mk(14, 14), c = cv.getContext('2d');
-  px(c, '#868e96', 2, 4, 10, 2); px(c, '#adb5bd', 3, 6, 8, 1); px(c, '#868e96', 2, 7, 10, 2);
-  px(c, '#e63946', 4, 9, 6, 3); px(c, '#ff8fb1', 5, 10, 4, 1);
+  const cv = mk(14, 18), c = cv.getContext('2d');
+  px(c, '#c92a2a', 2, 14, 10, 3); px(c, '#ff6b6b', 3, 14, 8, 1); px(c, '#862e2e', 2, 16, 10, 1);
+  for (let i = 0; i < 4; i++) { const y = 4 + i * 3; px(c, '#495057', 2, y, 10, 2); px(c, '#ced4da', 3, y, 7, 1); px(c, '#f1f3f5', 3, y, 2, 1); px(c, '#868e96', 10, y, 2, 2); }
+  px(c, '#c92a2a', 1, 1, 12, 3); px(c, '#ff6b6b', 2, 1, 10, 1); px(c, '#ffa8a8', 3, 1, 3, 1); px(c, '#862e2e', 1, 3, 12, 1);
   return outlined(cv);
 }
 function makeMagnet() {
-  const cv = mk(14, 14), c = cv.getContext('2d');
-  px(c, '#e03131', 3, 3, 3, 6); px(c, '#e03131', 8, 3, 3, 6); px(c, '#ffd43b', 4, 9, 6, 3);
-  px(c, '#241326', 3, 2, 8, 1);
+  const cv = mk(16, 17), c = cv.getContext('2d');
+  c.lineCap = 'butt';
+  const u = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(3.5, 3); c.lineTo(3.5, 9); c.arc(8, 9, 4.5, Math.PI, 0, true); c.lineTo(12.5, 3); c.stroke(); };
+  u(5, '#a61e1e'); u(3.6, '#e03131'); u(1.2, '#ff8787'); snapAlpha(cv);
+  px(c, '#868e96', 1, 1, 5, 4); px(c, '#dee2e6', 1, 1, 5, 2); px(c, '#495057', 1, 4, 5, 1);
+  px(c, '#868e96', 10, 1, 5, 4); px(c, '#dee2e6', 10, 1, 5, 2); px(c, '#495057', 10, 4, 5, 1);
+  px(c, '#fff', 2, 1, 2, 1); px(c, '#fff', 11, 1, 2, 1);
   return outlined(cv);
 }
 function makeHourglass() {
-  const cv = mk(12, 14), c = cv.getContext('2d');
-  px(c, '#fab005', 2, 2, 8, 2); px(c, '#fab005', 2, 10, 8, 2); px(c, '#ffe066', 4, 4, 4, 2); px(c, '#e8590c', 5, 6, 2, 4);
+  const cv = mk(14, 18), c = cv.getContext('2d');
+  poly(c, 'rgba(165,216,255,.55)', [[3, 3], [11, 3], [11, 5], [8, 8.5], [8, 9.5], [11, 13], [11, 15], [3, 15], [3, 13], [6, 9.5], [6, 8.5], [3, 5]]);
+  snapAlpha(cv);
+  poly(c, '#ffd43b', [[4, 5], [10, 5], [8, 7.6], [6, 7.6]]);
+  px(c, '#f59f00', 6.5, 8, 1, 3);
+  poly(c, '#ffd43b', [[4, 14], [10, 14], [8.6, 11.4], [5.4, 11.4]]); px(c, '#f59f00', 4, 14, 6, 1);
+  px(c, '#e8590c', 2, 1, 10, 2); px(c, '#ffa94d', 2, 1, 10, 1); px(c, '#e8590c', 2, 15, 10, 2); px(c, '#ffa94d', 2, 15, 10, 1);
+  px(c, '#fff', 4, 4, 1, 2); px(c, '#fff', 4, 12, 1, 1);
   return outlined(cv);
 }
 function makeShield() {
-  const cv = mk(14, 16), c = cv.getContext('2d');
-  px(c, '#4dabf7', 4, 2, 6, 10); px(c, '#74c0fc', 5, 3, 4, 8); px(c, '#1c7ed6', 5, 11, 4, 3); px(c, '#fff', 6, 5, 2, 4);
+  const cv = mk(16, 18), c = cv.getContext('2d');
+  const body = (inset, col) => poly(c, col, [[2 + inset, 2 + inset], [14 - inset, 2 + inset], [14 - inset, 9], [11 - inset * 0.4, 13.5 - inset * 0.6], [8, 16.4 - inset], [5 + inset * 0.4, 13.5 - inset * 0.6], [2 + inset, 9]]);
+  body(0, '#e67700'); body(0.9, '#ffd43b'); body(1.8, '#1864ab');
+  poly(c, '#4dabf7', [[8, 3.8], [12.2, 3.8], [12.2, 9], [9.8, 12.6], [8, 14.2]]);
+  snapAlpha(cv);
+  poly(c, '#fff', Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 1.6 : 3.8, a = -Math.PI / 2 + i * Math.PI / 5; return [8 + Math.cos(a) * r, 8.6 + Math.sin(a) * r]; }));
+  px(c, '#a5d8ff', 4, 4, 2, 1); px(c, '#fff', 4, 5, 1, 3);
   return outlined(cv);
 }
 function makeCarKey() {
-  const cv = mk(14, 14), c = cv.getContext('2d');
-  px(c, '#ffd43b', 2, 5, 8, 3); px(c, '#fab005', 9, 4, 3, 5); px(c, '#868e96', 9, 8, 2, 4); px(c, '#495057', 3, 6, 2, 1);
+  const cv = mk(18, 14), c = cv.getContext('2d');
+  dot(c, '#e67700', 4.5, 6, 4.4); dot(c, '#ffd43b', 4.5, 6, 3.6); dot(c, '#1d1022', 4.5, 6, 1.6); dot(c, '#ffec99', 3, 4.5, 0.9);
+  px(c, '#e67700', 8, 5, 8, 3); px(c, '#ffd43b', 8, 5, 8, 2); px(c, '#fff3bf', 9, 5, 4, 1);
+  px(c, '#e67700', 12, 8, 2, 3); px(c, '#ffd43b', 12, 8, 1, 3); px(c, '#e67700', 15, 8, 2, 2); px(c, '#ffd43b', 15, 8, 1, 2);
+  px(c, '#e03131', 1, 10, 6, 3); px(c, '#ff8787', 2, 10, 4, 1); px(c, '#fff', 3, 11, 2, 1);
   return outlined(cv);
 }
 function makeFartBox() {
-  const cv = mk(14, 14), c = cv.getContext('2d');
-  px(c, '#82c91e', 2, 4, 10, 8); px(c, '#74b816', 3, 5, 8, 6); px(c, '#241326', 4, 6, 6, 1);
-  px(c, '#a9e34b', 10, 2, 3, 3); px(c, '#69db7c', 11, 1, 2, 2);
+  const cv = mk(18, 17), c = cv.getContext('2d');
+  px(c, '#2b8a3e', 2, 6, 11, 9); px(c, '#51cf66', 2, 6, 11, 2); px(c, '#37b24d', 3, 8, 9, 6); px(c, '#8ce99a', 3, 6, 3, 1);
+  px(c, '#ffd43b', 6, 6, 3, 9); px(c, '#fff3bf', 6, 6, 1, 9); px(c, '#f59f00', 8, 6, 1, 9);
+  poly(c, '#ffd43b', [[7.5, 6], [3, 2], [3, 6]]); poly(c, '#ffd43b', [[7.5, 6], [12, 2], [12, 6]]); dot(c, '#f59f00', 7.5, 5.5, 1.4);
+  dot(c, '#d8f5a2', 14, 6, 2.2); dot(c, '#b2f2bb', 16, 3.6, 1.6); dot(c, '#d8f5a2', 12.8, 2.8, 1.3);
+  snapAlpha(cv);
   return outlined(cv);
 }
-function makeNinjaBuddy() {
-  const cv = mk(14, 14), c = cv.getContext('2d');
-  px(c, '#ff9bb0', 4, 3, 6, 6); px(c, '#241326', 5, 4, 4, 2); px(c, '#e63946', 3, 9, 8, 3);
-  px(c, '#e8eefc', 1, 6, 2, 4); px(c, '#e8eefc', 11, 6, 2, 4);
+function makeNinjaBuddy() {   // the pickup: a ninja piglet's face
+  const cv = mk(16, 16), c = cv.getContext('2d');
+  dot(c, '#2b2d42', 8, 8.5, 6.3); dot(c, '#ff9bb0', 8, 9, 5);
+  px(c, '#2b2d42', 2, 4, 12, 3); px(c, '#e63946', 2, 6, 12, 2); px(c, '#ff6b6b', 3, 6, 6, 1);
+  px(c, '#e63946', 13, 5, 3, 1); px(c, '#e63946', 14, 7, 2, 2); px(c, '#c92a2a', 14, 8, 2, 1);
+  px(c, '#fff', 5, 9, 2, 2); px(c, '#fff', 9, 9, 2, 2); px(c, '#1d1022', 6, 10, 1, 1); px(c, '#1d1022', 10, 10, 1, 1);
+  px(c, '#ff6b81', 6, 12, 4, 2); px(c, '#1d1022', 7, 12, 1, 1); px(c, '#1d1022', 9, 12, 1, 1);
+  px(c, '#ffc9d6', 3, 9, 1, 2);
   return outlined(cv);
 }
-function makeHammer() {
+function makeBuddyWorn() {    // the little helper that floats beside Pip: smaller than the pickup so it stays a sidekick
+  const cv = mk(12, 12), c = cv.getContext('2d');
+  dot(c, '#2b2d42', 6, 6.5, 5); dot(c, '#ff9bb0', 6, 7, 3.7);
+  px(c, '#2b2d42', 1, 3, 10, 2); px(c, '#e63946', 1, 4, 10, 2); px(c, '#ff6b6b', 2, 4, 4, 1);
+  px(c, '#e63946', 10, 3, 2, 1); px(c, '#e63946', 11, 5, 1, 2);
+  px(c, '#fff', 3, 7, 2, 2); px(c, '#fff', 7, 7, 2, 2); px(c, '#1d1022', 4, 8, 1, 1); px(c, '#1d1022', 8, 8, 1, 1);
+  px(c, '#ff6b81', 5, 9, 2, 2);
+  return outlined(cv);
+}
+function makeHammer() {       // the pickup: tilted so it reads as a hammer at a glance
+  const cv = mk(18, 18), c = cv.getContext('2d');
+  c.save(); c.translate(9, 9); c.rotate(-0.7);
+  px(c, '#7f4f24', -1, -2, 3, 12); px(c, '#b07d4a', -1, -2, 1, 12); px(c, '#5c3a18', 1, 0, 1, 10); px(c, '#3b2410', -1, 8, 3, 2);
+  px(c, '#495057', -6, -7, 13, 6); px(c, '#868e96', -6, -7, 13, 3); px(c, '#dee2e6', -5, -7, 8, 1); px(c, '#343a40', -6, -2, 13, 1);
+  px(c, '#e8590c', -7, -7, 2, 6); px(c, '#e8590c', 6, -7, 2, 6); px(c, '#ff922b', -7, -7, 2, 2);
+  c.restore(); snapAlpha(cv);
+  return outlined(cv);
+}
+function makeHammerHeld() {   // what Pip holds: upright (the swing rotates it), same grip position as before
   const cv = mk(14, 16), c = cv.getContext('2d');
-  px(c, '#868e96', 6, 3, 2, 10); px(c, '#adb5bd', 7, 4, 1, 8);
-  px(c, '#495057', 3, 2, 8, 3); px(c, '#868e96', 2, 1, 10, 2); px(c, '#ced4da', 4, 2, 6, 1);
-  px(c, '#fab005', 1, 12, 3, 2);
+  px(c, '#7f4f24', 6, 5, 2, 9); px(c, '#b07d4a', 6, 5, 1, 9); px(c, '#5c3a18', 7, 6, 1, 8); px(c, '#e8590c', 6, 11, 2, 2);
+  px(c, '#495057', 2, 1, 10, 5); px(c, '#868e96', 2, 1, 10, 3); px(c, '#dee2e6', 3, 1, 6, 1); px(c, '#343a40', 2, 5, 10, 1);
+  px(c, '#e8590c', 1, 1, 2, 5); px(c, '#e8590c', 11, 1, 2, 5); px(c, '#ff922b', 1, 1, 2, 2);
   return outlined(cv);
 }
-function makeCar() {
-  const cv = mk(22, 14), c = cv.getContext('2d');
-  px(c, '#e03131', 2, 5, 18, 6); px(c, '#ff6b6b', 4, 3, 10, 3); px(c, '#241326', 4, 9, 4, 3); px(c, '#241326', 14, 9, 4, 3);
-  px(c, '#fff', 6, 4, 6, 2); px(c, '#ffd43b', 3, 6, 2, 2);
+// the piggy roadster (front = right). The body and the wheels are separate sprites so the wheels can spin.
+function makeCarBody() {
+  const cv = mk(30, 13), c = cv.getContext('2d');
+  px(c, '#a61e1e', 1, 8, 28, 4); px(c, '#862e2e', 1, 11, 28, 1);                         // lower body + sill
+  px(c, '#e03131', 1, 5, 28, 4); px(c, '#ff6b6b', 2, 5, 26, 1); px(c, '#c92a2a', 1, 8, 28, 1);   // side panel
+  poly(c, '#e03131', [[19, 5], [20, 3], [27, 3], [29, 5], [29, 8], [19, 8]]); px(c, '#ff8787', 21, 3, 6, 1); px(c, '#ff6b6b', 20, 4, 8, 1);   // hood
+  poly(c, '#e03131', [[1, 5], [2, 3], [7, 3], [8, 5], [8, 8], [1, 8]]); px(c, '#ff8787', 3, 3, 4, 1);                                        // trunk
+  px(c, '#fff3bf', 3, 7, 24, 1); px(c, '#862e2e', 13, 5, 1, 5); px(c, '#862e2e', 8, 5, 1, 5); px(c, '#ced4da', 11, 6, 2, 1);                   // stripe, doors, handle
+  poly(c, '#495057', [[17, 5], [19, 0], [21, 0], [21, 5]]); poly(c, '#a5d8ff', [[18, 4.6], [19.2, 1], [20.4, 1], [20.4, 4.6]]); px(c, '#e7f5ff', 19, 1, 1, 2);   // windshield
+  px(c, '#dee2e6', 28, 8, 2, 4); px(c, '#868e96', 28, 11, 2, 1); px(c, '#fff', 28, 8, 1, 1);   // chrome bumpers
+  px(c, '#dee2e6', 0, 8, 2, 4); px(c, '#868e96', 0, 11, 2, 1);
+  dot(c, '#fff3bf', 27.5, 5.5, 1.5); px(c, '#ffe066', 27, 5, 2, 2); px(c, '#fff', 27, 5, 1, 1);   // headlight
+  px(c, '#ff4d4d', 1, 5, 1, 2); px(c, '#ffa8a8', 1, 5, 1, 1);                                    // taillight
+  px(c, '#343a40', 26, 8, 2, 2); px(c, '#868e96', 26, 8, 2, 1);                                  // grille
+  px(c, '#868e96', 0, 10, 1, 1); px(c, '#fff', 4, 9, 4, 2); px(c, '#1c7ed6', 5, 10, 2, 1);       // exhaust, number plate
+  dot(c, '#3b0b0b', 7.5, 11, 4.2); dot(c, '#3b0b0b', 21.5, 11, 4.2);                             // wheel arches
   return outlined(cv);
+}
+function makeCarWheel(f) {
+  const cv = mk(8, 8), c = cv.getContext('2d');
+  dot(c, '#1d1022', 4, 4, 3.9); dot(c, '#343a40', 4, 4, 3.3); dot(c, '#ced4da', 4, 4, 2); dot(c, '#868e96', 4, 4, 1);
+  if (f) { px(c, '#495057', 3, 1, 2, 6); px(c, '#495057', 1, 3, 6, 2); }
+  else { px(c, '#495057', 1, 1, 6, 1); px(c, '#495057', 1, 6, 6, 1); px(c, '#495057', 1, 1, 1, 6); px(c, '#495057', 6, 1, 1, 6); px(c, '#f1f3f5', 4, 3, 1, 2); }
+  px(c, '#f1f3f5', 4, 4, 1, 1);
+  return cv;
+}
+function makeCarIcon(body, wheel) {   // body + wheels in one picture (HUD icon)
+  const cv = mk(body.width, body.height + 1), c = cv.getContext('2d');
+  c.drawImage(body, 0, 0); c.drawImage(wheel, 4, 8); c.drawImage(wheel, 19, 8);
+  return cv;
 }
 
 export function makeItems() {
+  const carBody = makeCarBody(), carWheels = [makeCarWheel(0), makeCarWheel(1)];
   return {
-    flower: makeFlower(), star: makeStar(), shuriken: [makeShuriken(0), makeShuriken(1)], basket: makeBasket(),
+    carBody, carWheels, car: makeCarIcon(carBody, carWheels[0]),
+    flower: makeFlower(), flowerWorn: makeFlowerWorn(), star: makeStar(), shuriken: [makeShuriken(0), makeShuriken(1)], basket: makeBasket(),
     spring: makeSpring(), magnet: makeMagnet(), hourglass: makeHourglass(), shield: makeShield(),
-    car_key: makeCarKey(), fart_box: makeFartBox(), ninja: makeNinjaBuddy(), hammer: makeHammer(), car: makeCar(),
+    car_key: makeCarKey(), fart_box: makeFartBox(), ninja: makeNinjaBuddy(), buddy: makeBuddyWorn(), hammer: makeHammer(), hammerHeld: makeHammerHeld(),
   };
+}
+
+// glow colour per power-up
+const GLOW = { flower: '#ff4d6d', star: '#ffd23f', magnet: '#ff6b6b', shield: '#4dabf7', hourglass: '#ffa94d', spring: '#ff8787', car_key: '#ffd43b', fart_box: '#69db7c', ninja: '#ff9bb0', hammer: '#ff922b' };
+/** A power-up lying on the course: soft shadow (when it rests on something), pulsing halo, two orbiting sparks. x,y = sprite top-left. */
+export function drawItemFx(g, im, x, y, kind, t, grounded = true) {
+  const cx = x + im.width / 2, cy = y + im.height / 2, col = GLOW[kind] || '#ffffff';
+  g.save();
+  if (grounded) { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(cx, y + im.height + 1, im.width * 0.42, 1.6, 0, 0, 6.3); g.fill(); }
+  const pulse = 0.5 + 0.5 * Math.sin(t * 0.09), r = im.width * 0.78 + pulse * 2.5;
+  const gr = g.createRadialGradient(cx, cy, 1, cx, cy, r); gr.addColorStop(0, col + 'aa'); gr.addColorStop(0.6, col + '44'); gr.addColorStop(1, col + '00');
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 6.3); g.fill();
+  g.restore();
+  g.drawImage(im, Math.round(x), Math.round(y));
+  for (let i = 0; i < 2; i++) {
+    const a = t * 0.07 + i * Math.PI, sx = Math.round(cx + Math.cos(a) * im.width * 0.62), sy = Math.round(cy + Math.sin(a) * im.height * 0.42);
+    g.fillStyle = col; g.fillRect(sx - 1, sy, 3, 1); g.fillRect(sx, sy - 1, 1, 3); g.fillStyle = '#fff'; g.fillRect(sx, sy, 1, 1);
+  }
 }
 
 // ---------- Pip on-screen power-up look (cached bits + layered compositing) ----------
@@ -576,10 +679,11 @@ function getSpringShoe(stretch) {
   const k = stretch ? 1 : 0;
   if (springShoe[k]) return springShoe[k];
   const cv = mk(8, 10), c = cv.getContext('2d');
-  px(c, '#868e96', 1, stretch ? 2 : 4, 6, 1); px(c, '#adb5bd', 2, stretch ? 3 : 5, 4, 1);
-  px(c, '#ced4da', 1, stretch ? 4 : 6, 2, 1); px(c, '#ced4da', 5, stretch ? 4 : 6, 2, 1);
-  px(c, '#e63946', 2, stretch ? 6 : 7, 4, 2); px(c, '#ff8fb1', 3, stretch ? 7 : 8, 2, 1);
-  if (stretch) { px(c, '#868e96', 2, 1, 4, 2); px(c, '#adb5bd', 3, 0, 2, 1); }
+  // same look as the pickup: dark steel coils with a bright edge and a red pad (the coils stretch while Pip jumps)
+  px(c, '#495057', 1, stretch ? 2 : 4, 6, 1); px(c, '#ced4da', 2, stretch ? 3 : 5, 4, 1);
+  px(c, '#495057', 1, stretch ? 4 : 6, 6, 1); px(c, '#f1f3f5', 2, stretch ? 4 : 6, 2, 1);
+  px(c, '#c92a2a', 1, stretch ? 6 : 7, 6, 2); px(c, '#ff6b6b', 2, stretch ? 6 : 7, 4, 1);
+  if (stretch) { px(c, '#495057', 2, 1, 4, 1); px(c, '#ced4da', 3, 0, 2, 1); }
   springShoe[k] = outlined(cv);
   return springShoe[k];
 }
@@ -598,17 +702,53 @@ function drawStarTrail(g, cx, y, t) {
   }
 }
 
-function drawFartTrail(g, cx, y, t, face) {
-  const bx = cx - face * 4;
-  for (let i = 0; i < 3; i++) {
-    const ph = t * 0.18 + i, ox = -face * (4 + i * 5) + Math.sin(ph) * 2, oy = 2 + i * 2 + Math.cos(ph * 0.9);
-    ell(g, i === 0 ? 'rgba(130,201,30,.55)' : 'rgba(105,219,124,.4)', bx + ox, y + oy, 3 - i, 2);
+// the jetpack's gas: it streams out opposite to the thrust (down when climbing, up when diving, a little puff behind when hovering)
+function drawFartTrail(g, cx, y, t, face, dir = 0) {
+  const bx = cx - face * 4, by = dir > 0 ? y - 20 : y - 2, s = dir > 0 ? -1 : 1, n = dir === 0 ? 2 : 4;
+  for (let i = 0; i < n; i++) {
+    const k = ((t * 0.09 + i / n) % 1), ph = t * 0.18 + i;
+    const ox = -face * (dir === 0 ? 3 + k * 7 : 2 + k * 3) + Math.sin(ph) * 1.5, oy = s * (dir === 0 ? 1 + k * 3 : 1 + k * 11) + Math.cos(ph * 0.9);
+    ell(g, k < 0.5 ? 'rgba(130,201,30,.6)' : 'rgba(105,219,124,.35)', Math.round(bx + ox), Math.round(by + oy), Math.max(0, Math.round(3 - k * 2)), Math.max(0, Math.round(2 - k)));
   }
 }
 
+// the piggy roadster: Pip sits inside (the body is drawn over his legs), the wheels sit on the floor line (y + 1) and spin while driving
+function drawCar(g, art, pig, cx, y, face, t, moving, lights, grounded) {
+  const it = art.items, flip = face < 0;
+  const bounce = grounded && moving ? Math.round(Math.sin(t * 0.6) * 0.6 + 0.2) : 0;   // tiny suspension jiggle
+  g.save(); if (flip) { g.translate(cx, 0); g.scale(-1, 1); g.translate(-cx, 0); }
+  if (moving) for (let i = 0; i < 3; i++) {   // exhaust puffs trailing behind
+    const k = (t * 0.07 + i / 3) % 1;
+    g.fillStyle = 'rgba(206,212,218,' + (0.5 * (1 - k)).toFixed(2) + ')'; g.beginPath(); g.arc(cx - 16 - k * 9, y - 3 - k * 3, 1 + k * 2.2, 0, 6.3); g.fill();
+  }
+  if (lights) {   // headlight beam from the nose
+    const lx = cx + 16, ly = y - 9 + bounce, gr = g.createLinearGradient(lx, 0, lx + 38, 0);
+    gr.addColorStop(0, 'rgba(255,246,176,.7)'); gr.addColorStop(1, 'rgba(255,246,176,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + 38, ly - 11); g.lineTo(lx + 38, ly + 9); g.closePath(); g.fill();
+  }
+  if (grounded) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx, y + 2, 15, 1.6, 0, 0, 6.3); g.fill(); }
+  const sc = 0.78, pw = pig.width * sc, ph = pig.height * sc;
+  g.drawImage(pig, Math.round(cx - pw / 2 - 2), Math.round(y - 6 + bounce - ph), pw, ph);   // Pip, sitting low in the cockpit
+  g.drawImage(it.carBody, Math.round(cx - 16), Math.round(y - 15 + bounce));
+  const wh = it.carWheels[moving ? Math.floor(t / 2) % 2 : 0];
+  g.drawImage(wh, cx - 12, y - 7); g.drawImage(wh, cx + 3, y - 7);
+  g.restore();
+}
+
 function drawMagnetAura(g, cx, y, t, face) {
-  const hx = cx - face * 7, hy = y - 12;
-  g.fillStyle = '#e03131'; g.fillRect(hx - 2, hy, 2, 5); g.fillRect(hx + 1, hy, 2, 5); g.fillStyle = '#ffd43b'; g.fillRect(hx - 1, hy + 5, 4, 2);
+  // a horseshoe magnet floating at Pip's side (red body, steel poles) and field rings that contract toward him: it is pulling coins in
+  const hx = cx - face * 8, hy = y - 14 + Math.round(Math.sin(t * 0.12));
+  g.fillStyle = '#1d1022'; g.fillRect(hx - 4, hy - 1, 8, 9);
+  g.fillStyle = '#e03131'; g.fillRect(hx - 3, hy + 2, 2, 5); g.fillRect(hx + 1, hy + 2, 2, 5); g.fillRect(hx - 2, hy + 5, 4, 2);
+  g.fillStyle = '#ff8787'; g.fillRect(hx - 3, hy + 2, 1, 4);
+  g.fillStyle = '#dee2e6'; g.fillRect(hx - 3, hy, 2, 2); g.fillRect(hx + 1, hy, 2, 2); g.fillStyle = '#868e96'; g.fillRect(hx - 3, hy + 1, 2, 1); g.fillRect(hx + 1, hy + 1, 2, 1);
+  g.save(); g.lineWidth = 1; g.setLineDash([3, 3]);
+  for (let i = 0; i < 2; i++) {
+    const k = (t * 0.035 + i * 0.5) % 1, r = 26 - k * 16;
+    g.strokeStyle = 'rgba(255,107,107,' + (0.1 + 0.4 * k).toFixed(2) + ')';
+    g.beginPath(); g.ellipse(cx, y - 10, r, r * 0.8, 0, 0, 6.3); g.stroke();
+  }
+  g.restore();
   for (let i = 0; i < 3; i++) {
     const a = t * 0.15 + i * 2.1, r = 10 + i * 3;
     const sx = cx + Math.cos(a) * r * 0.35, sy = y - 10 + Math.sin(a) * r * 0.25;
@@ -618,15 +758,17 @@ function drawMagnetAura(g, cx, y, t, face) {
 
 function drawShieldBubble(g, cx, y, t) {
   const wob = Math.sin(t * 0.11) * 0.5;
-  g.save(); g.strokeStyle = 'rgba(77,171,247,.55)'; g.fillStyle = 'rgba(116,192,252,.12)'; g.lineWidth = 1;
+  g.save(); g.strokeStyle = 'rgba(77,171,247,.7)'; g.fillStyle = 'rgba(116,192,252,.14)'; g.lineWidth = 1;
   g.beginPath(); g.ellipse(cx, y - 10 + wob, 13, 15, 0, 0, 6.3); g.fill(); g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(cx - 4, y - 14, 3, 5, -0.4, 0, 6.3); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(cx - 4, y - 14, 3, 5, -0.4, 0, 6.3); g.stroke();
+  const a = t * 0.06, gx = Math.round(cx + Math.cos(a) * 13), gy = Math.round(y - 10 + wob + Math.sin(a) * 15);   // a glint running around the rim
+  g.fillStyle = '#fff'; g.fillRect(gx, gy, 1, 1); g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(gx - 1, gy, 3, 1); g.fillRect(gx, gy - 1, 1, 3);
   g.restore();
 }
 
 function drawFlowerWear(g, art, cx, y, face) {
-  const im = art.items.flower;
-  flipImg(g, im, Math.round(cx + face * 2 - im.width / 2), y - im.height + 2, face < 0);
+  const im = art.items.flowerWorn;
+  flipImg(g, im, Math.round(cx + face * 3 - im.width / 2), y - im.height + 3, face < 0);
 }
 
 function drawHardHat(g, cx, y, face) {
@@ -654,6 +796,7 @@ function drawHourglassFlash(g, cx, y, flash) {
 export function drawPipComposite(g, art, frame, o) {
   const { cx, y, face, t, onGround, vy, star, flower, springT, magnetT, shield, ninjaT, carT, carLights,
     fartT, hammerT, hammerSwing, hourglassFlash } = o;
+  const jetDir = o.jetDir || 0;
   const flip = face < 0;
   const starOn = star > 0 && powerFxVisible(star);
   const springOn = springT > 0 && powerFxVisible(springT);
@@ -664,7 +807,7 @@ export function drawPipComposite(g, art, frame, o) {
   const ninjaOn = ninjaT > 0 && powerFxVisible(ninjaT);
 
   if (starOn) drawStarTrail(g, cx, y, t);
-  if (fartOn && (!onGround || vy < 0)) drawFartTrail(g, cx, y, t, face);
+  if (fartOn) drawFartTrail(g, cx, y, t, face, jetDir);
   drawHourglassFlash(g, cx, y, hourglassFlash || 0);
   if (magOn) drawMagnetAura(g, cx, y, t, face);
   if (shield && powerFxVisible(null)) drawShieldBubble(g, cx, y, t);
@@ -672,7 +815,7 @@ export function drawPipComposite(g, art, frame, o) {
   const buddyDx = Math.round(Math.sin(t * 0.09) * 2) - face * (9 + Math.round(Math.cos(t * 0.07) * 2));
   const buddyY = y - 16 + Math.round(Math.sin(t * 0.13 + 1) * 1.5);
   if (ninjaOn && buddyDx * face > 0) {
-    const nb = art.items.ninja;
+    const nb = art.items.buddy;
     flipImg(g, nb, Math.round(cx + buddyDx - nb.width / 2), buddyY, flip);
   }
 
@@ -683,23 +826,13 @@ export function drawPipComposite(g, art, frame, o) {
   }
 
   if (carOn) {
-    const car = art.items.car;
-    flipImg(g, car, Math.round(cx - car.width / 2), y + 4, flip);
-    g.save();
-    if (flip) { g.translate(cx, y); g.scale(-1, 1); g.translate(-cx, -y); }
-    const sc = 0.78, pw = body.width * sc, ph = body.height * sc;
-    g.drawImage(body, Math.round(cx - pw / 2), Math.round(y - ph + 5), pw, ph);
-    g.restore();
-    if (carLights) {
-      const lx = Math.round(cx + (face > 0 ? 10 : -14)), ly = y + 8;
-      g.fillStyle = 'rgba(255,246,176,.75)'; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + face * 34, ly - 10); g.lineTo(lx + face * 34, ly + 10); g.closePath(); g.fill();
-    }
+    drawCar(g, art, body, cx, y, face, t, Math.abs(o.vx || 0) > 0.3 && onGround, carLights, onGround);
   } else {
     g.save();
-    const fartTilt = fartOn && !onGround ? face * -0.11 : 0;
+    const fartTilt = fartOn ? face * (jetDir < 0 ? -0.13 : jetDir > 0 ? 0.1 : -0.04) : 0;   // leans into the climb / dive
     if (fartTilt) { g.translate(cx, y); g.rotate(fartTilt); g.translate(-cx, -y); }
     flipImg(g, body, Math.round(cx - frame.width / 2), y - frame.height + 1, flip);
-    if (fartOn && !onGround) drawCheekPuffs(g, cx, y, face);
+    if (fartOn && jetDir !== 0) drawCheekPuffs(g, cx, y, face);
     g.restore();
   }
 
@@ -714,14 +847,14 @@ export function drawPipComposite(g, art, frame, o) {
   if (flower) {
     drawFlowerWear(g, art, cx, y, face);
     const sh = art.items.shuriken[Math.floor(t / 3) % 2];
-    const sx = cx + face * 8, sy = y - 14;
+    const sx = cx + face * 13, sy = y - 19 + Math.round(Math.sin(t * 0.1));   // hovers out in front, ready to throw
     g.save(); if (flip) { g.translate(sx + sh.width, sy); g.scale(-1, 1); g.drawImage(sh, 0, 0); } else g.drawImage(sh, Math.round(sx - sh.width / 2), sy);
     g.restore();
   }
 
   if (hammerOn) {
     drawHardHat(g, cx, y, face);
-    const hm = art.items.hammer;
+    const hm = art.items.hammerHeld;
     const swing = hammerSwing > 0 ? Math.sin((18 - hammerSwing) / 18 * Math.PI) * 0.85 : 0;
     const hx = cx + face * 6, hy = y - 12;
     g.save(); g.translate(hx, hy); if (flip) g.scale(-1, 1); g.rotate(face * (0.5 + swing));
@@ -729,7 +862,7 @@ export function drawPipComposite(g, art, frame, o) {
   }
 
   if (ninjaOn && buddyDx * face <= 0) {
-    const nb = art.items.ninja;
+    const nb = art.items.buddy;
     flipImg(g, nb, Math.round(cx + buddyDx - nb.width / 2), buddyY, flip);
   }
 }
